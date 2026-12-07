@@ -1,0 +1,65 @@
+# Infrastructure for the real-time weather RAG pipeline.
+#   docker compose up -d                 -> Kafka (KRaft, single broker) + Qdrant
+#   docker compose --profile ui up -d    -> also Kafka UI on http://localhost:8080
+#
+# The Python services (producers, indexer, query CLI) run on the host from the
+# .venv so they are easy to start/stop/kill individually during the demo and the
+# fault-tolerance experiments.
+
+services:
+  kafka:
+    image: apache/kafka:4.3.2
+    container_name: wrag-kafka
+    ports:
+      - "9092:9092"            # host access: bootstrap localhost:9092
+    environment:
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"   # any base64-encoded 16-byte UUID
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:29093,PLAINTEXT_HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # topics are created explicitly by `python -m weather_rag init`
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: 72              # keep 3 days so the index can be rebuilt by replaying the topic
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 15s
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    container_name: wrag-qdrant
+    ports:
+      - "6333:6333"            # REST + dashboard: http://localhost:6333/dashboard
+      - "6334:6334"            # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  kafka-ui:
+    image: kafbat/kafka-ui:main
+    container_name: wrag-kafka-ui
+    profiles: ["ui"]
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: weather-rag
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+volumes:
+  kafka_data:
+  qdrant_data:

@@ -1,0 +1,272 @@
+[
+ {
+  "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.92dbee5a0e05c44325575b6c95e6fc1821b738a7.001.1",
+  "type": "Feature",
+  "geometry": null,
+  "properties": {
+   "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.92dbee5a0e05c44325575b6c95e6fc1821b738a7.001.1",
+   "@type": "wx:Alert",
+   "id": "urn:oid:2.49.0.1.840.0.92dbee5a0e05c44325575b6c95e6fc1821b738a7.001.1",
+   "areaDesc": "Maui Leeward West; Maui Central Valley South",
+   "geocode": {
+    "SAME": [
+     "015009"
+    ],
+    "UGC": [
+     "HIZ328",
+     "HIZ330"
+    ]
+   },
+   "affectedZones": [
+    "https://api.weather.gov/zones/fire/HIZ328",
+    "https://api.weather.gov/zones/fire/HIZ330"
+   ],
+   "references": [
+    {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.99f0ac035ec2ecc19ffa7cf246070f83f5b40898.001.1",
+     "identifier": "urn:oid:2.49.0.1.840.0.99f0ac035ec2ecc19ffa7cf246070f83f5b40898.001.1",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "sent": "2026-12-06T15:14:00-10:00"
+    },
+    {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.99f0ac035ec2ecc19ffa7cf246070f83f5b40898.002.1",
+     "identifier": "urn:oid:2.49.0.1.840.0.99f0ac035ec2ecc19ffa7cf246070f83f5b40898.002.1",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "sent": "2026-12-06T15:14:00-10:00"
+    }
+   ],
+   "sent": "2026-12-07T03:10:00-10:00",
+   "effective": "2026-12-07T03:10:00-10:00",
+   "onset": "2026-12-07T03:10:00-10:00",
+   "expires": "2026-12-07T17:15:00-10:00",
+   "ends": "2026-12-08T18:00:00-10:00",
+   "status": "Actual",
+   "messageType": "Update",
+   "category": "Met",
+   "severity": "Severe",
+   "certainty": "Likely",
+   "urgency": "Expected",
+   "event": "Red Flag Warning",
+   "sender": "w-nws.webmaster@noaa.gov",
+   "senderName": "NWS Honolulu HI",
+   "headline": "Red Flag Warning issued December 7 at 3:10AM HST until December 8 at 6:00PM HST by NWS Honolulu HI",
+   "description": "...RED FLAG WARNING FOR LEEWARD WEST MAUI AND MAUI CENTRAL VALLEY\nSOUTH...\n\n.Strong winds and low relative humidities will create critical\nfire conditions for Leeward West Maui and the Central Valley\nSouth through Tuesday. This includes both the Lahaina and Olowalu\ncommunities along the Honoapiilani Highway.\n\n* AFFECTED AREA...Maui Leeward West and Maui Central Valley\nSouth.\n\n* TIMING...Until 6 PM HST Tuesday.\n\n* WINDS...Northeast 25 to 35 mph with gusts up to 50 mph.\n\n* RELATIVE HUMIDITY...As low as 45 percent.\n\n* IMPACTS...A combination of strong winds, low relative humidity\nand dry fuels can contribute to extreme fire behavior. Any fires\nthat develop will likely spread rapidly. A Red Flag Warning does\nnot predict the start of new fires.",
+   "instruction": "A Red Flag Warning means that critical fire weather conditions\nare either occurring now or will shortly. A combination of strong\nwinds, low relative humidity, and warm temperatures can\ncontribute to extreme fire behavior. A Red Flag Warning does not\npredict new fire starts.",
+   "response": "Prepare",
+   "note": null,
+   "parameters": {
+    "AWIPSidentifier": [
+     "RFWHFO"
+    ],
+    "WMOidentifier": [
+     "WWHW80 PHFO 071310"
+    ],
+    "NWSheadline": [
+     "RED FLAG WARNING REMAINS IN EFFECT UNTIL 6 PM HST TUESDAY FOR WIND AND LOW RELATIVE HUMIDITY FOR LEEWARD WEST MAUI AND MAUI CENTRAL VALLEY SOUTH"
+    ],
+    "BLOCKCHANNEL": [
+     "EAS",
+     "NWEM",
+     "CMAS"
+    ],
+    "VTEC": [
+     "/O.CON.PHFO.FW.W.0001.000000T0000Z-261209T0400Z/"
+    ],
+    "eventEndingTime": [
+     "2026-12-08T18:00:00-10:00"
+    ],
+    "expiredReferences": [
+     "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.0f009670cf96b37e45d3a761b1c37b0be130a017.001.1,2026-12-06T09:01:00-10:00"
+    ]
+   },
+   "scope": "Public",
+   "code": "IPAWSv1.0",
+   "language": "en-US",
+   "web": "http://www.weather.gov",
+   "eventCode": {
+    "SAME": [
+     "NWS"
+    ],
+    "NationalWeatherService": [
+     "FWW"
+    ]
+   }
+  }
+ },
+ {
+  "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.94bc8c95247c83a0a7f6c2bfe1e1811299bfed16.001.1",
+  "type": "Feature",
+  "geometry": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      -83.19,
+      30.41
+     ],
+     [
+      -82.68,
+      30.73
+     ],
+     [
+      -82.67,
+      30.72
+     ],
+     [
+      -82.71,
+      30.57
+     ],
+     [
+      -82.73,
+      30.56
+     ],
+     [
+      -82.72,
+      30.54
+     ],
+     [
+      -82.79,
+      30.32
+     ],
+     [
+      -82.8,
+      30.28
+     ],
+     [
+      -83.24,
+      30.22
+     ],
+     [
+      -83.25,
+      30.24
+     ],
+     [
+      -83.24,
+      30.25
+     ],
+     [
+      -83.25,
+      30.26
+     ],
+     [
+      -83.24,
+      30.26
+     ],
+     [
+      -83.23,
+      30.29
+     ],
+     [
+      -83.21,
+      30.31
+     ],
+     [
+      -83.21,
+      30.35
+     ],
+     [
+      -83.19,
+      30.35
+     ],
+     [
+      -83.19,
+      30.38
+     ],
+     [
+      -83.17,
+      30.39
+     ],
+     [
+      -83.19,
+      30.41
+     ]
+    ]
+   ]
+  },
+  "properties": {
+   "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.94bc8c95247c83a0a7f6c2bfe1e1811299bfed16.001.1",
+   "@type": "wx:Alert",
+   "id": "urn:oid:2.49.0.1.840.0.94bc8c95247c83a0a7f6c2bfe1e1811299bfed16.001.1",
+   "areaDesc": "Suwannee; Eastern Hamilton; Western Hamilton; Echols",
+   "geocode": {
+    "SAME": [
+     "012121",
+     "012047",
+     "013101"
+    ],
+    "UGC": [
+     "FLZ021",
+     "FLZ120",
+     "FLZ220",
+     "GAZ162"
+    ]
+   },
+   "affectedZones": [
+    "https://api.weather.gov/zones/forecast/FLZ021",
+    "https://api.weather.gov/zones/forecast/FLZ120",
+    "https://api.weather.gov/zones/forecast/FLZ220",
+    "https://api.weather.gov/zones/forecast/GAZ162"
+   ],
+   "references": [],
+   "sent": "2026-12-07T08:11:00-05:00",
+   "effective": "2026-12-07T08:11:00-05:00",
+   "onset": "2026-12-07T08:11:00-05:00",
+   "expires": "2026-12-07T09:00:00-05:00",
+   "ends": null,
+   "status": "Actual",
+   "messageType": "Alert",
+   "category": "Met",
+   "severity": "Moderate",
+   "certainty": "Observed",
+   "urgency": "Expected",
+   "event": "Special Weather Statement",
+   "sender": "w-nws.webmaster@noaa.gov",
+   "senderName": "NWS Jacksonville FL",
+   "headline": "Special Weather Statement issued December 7 at 8:11AM EST by NWS Jacksonville FL",
+   "description": "At 811 AM EST, Doppler radar was tracking a strong thunderstorm near\nDowling Park, or 9 miles south of Suwannee River State Park, moving\neast at 40 mph.\n\nHAZARD...Wind gusts up to 40 mph.\n\nSOURCE...Radar indicated.\n\nIMPACT...Gusty winds could knock down tree limbs and blow around\nunsecured objects.\n\nLocations impacted include...\nLive Oak, Jasper, Suwannee Springs, Suwannee River State Park,\nDowling Park and Newburn.",
+   "instruction": "Monitor the weather situation closely and be alert for threatening\nweather conditions.\n\nTorrential rainfall is also occurring with this storm and may lead to\nflash flooding. Do not drive your vehicle through flooded roadways.",
+   "response": "Execute",
+   "note": null,
+   "parameters": {
+    "AWIPSidentifier": [
+     "SPSJAX"
+    ],
+    "WMOidentifier": [
+     "WWUS82 KJAX 071311"
+    ],
+    "NWSheadline": [
+     "A STRONG THUNDERSTORM WILL IMPACT SOUTHEASTERN ECHOLS... SOUTHEASTERN HAMILTON AND NORTHERN SUWANNEE COUNTIES UNTIL 9 AM EST"
+    ],
+    "eventMotionDescription": [
+     "2026-12-07T13:11:00-00:00...storm...247DEG...32KT...30.28,-83.2"
+    ],
+    "maxWindGust": [
+     "40 MPH"
+    ],
+    "maxHailSize": [
+     "0.00"
+    ],
+    "BLOCKCHANNEL": [
+     "EAS",
+     "NWEM",
+     "CMAS"
+    ],
+    "EAS-ORG": [
+     "WXR"
+    ]
+   },
+   "scope": "Public",
+   "code": "IPAWSv1.0",
+   "language": "en-US",
+   "web": "http://www.weather.gov",
+   "eventCode": {
+    "SAME": [
+     "SPS"
+    ],
+    "NationalWeatherService": [
+     "SPS"
+    ]
+   }
+  }
+ }
+]

@@ -1,0 +1,140 @@
+"""Location-filtered, recency-weighted retrieval.
+
+Two stages:
+  1. Hard filters in Qdrant (cheap, index-backed):
+       * location: the user's NWS zones (forecast zone, county, fire zone) OR,
+         for events that carry coordinates, a geo radius around the user
+       * time: still valid (valid_until >= now) OR recent (event_time >= now - window)
+       * not superseded by a newer alert version
+     then the top `k * oversample` candidates by cosine similarity.
+  2. Re-ranking in Python with an explicit, tunable score
+
+         score = w_sem * cosine + w_rec * 2^(-age / half_life) + w_sev * severity
+
+     so "heavily weighted by recency" (project brief) is a parameter we can
+     ablate in the report, not a hidden property of the vector DB.
+Older nowcasts of a location are dropped when a newer one is retrieved: two
+forecasts for the same place and time would contradict each other.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime
+
+from qdrant_client import models
+
+from . import geo
+from .config import settings
+from .embeddings import get_embedder
+from .schema import utcnow
+from .vector_store import VectorStore
+
+SEVERITY = {"Extreme": 1.0, "Severe": 0.75, "Moderate": 0.5, "Minor": 0.25, "Unknown": 0.1}
+
+
+@dataclass
+class Hit:
+    text: str
+    title: str
+    source: str
+    event_id: str
+    event_time: str
+    valid_until: str | None
+    age_s: float
+    cosine: float
+    recency: float
+    severity: float
+    score: float
+    payload: dict
+
+
+@dataclass
+class RetrievalParams:
+    k: int = settings.top_k
+    window_min: float = 60.0          # nowcasts / expired alerts older than this are ignored
+    radius_km: float = 40.0           # geo match for events that have coordinates
+    half_life_min: float = settings.recency_half_life_min
+    w_sem: float = settings.w_semantic
+    w_rec: float = settings.w_recency
+    w_sev: float = settings.w_severity
+    oversample: int = 5
+    max_chunks_per_event: int = 2
+
+
+def build_filter(now: datetime, window_min: float, zones: list[str] | None,
+                 lat: float | None, lon: float | None, radius_km: float) -> models.Filter:
+    now_ts = int(now.timestamp())
+    must: list = [models.Filter(should=[
+        models.FieldCondition(key="valid_until_ts", range=models.Range(gte=now_ts)),
+        models.FieldCondition(key="event_time_ts", range=models.Range(gte=now_ts - int(window_min * 60))),
+    ])]
+    # ignore events "from the future" (clock skew guard; also makes `now` overrides meaningful)
+    must.append(models.FieldCondition(key="event_time_ts", range=models.Range(lte=now_ts + 60)))
+    where: list = []
+    if zones:
+        where.append(models.FieldCondition(key="zones", match=models.MatchAny(any=zones)))
+    if lat is not None and lon is not None:
+        where.append(models.FieldCondition(key="location", geo_radius=models.GeoRadius(
+            center=models.GeoPoint(lat=lat, lon=lon), radius=radius_km * 1000)))
+    if where:
+        must.append(models.Filter(should=where))
+    return models.Filter(must=must, must_not=[
+        models.FieldCondition(key="superseded", match=models.MatchValue(value=True))])
+
+
+def _severity(p: dict) -> float:
+    if p.get("source") == "openmeteo_nowcast":
+        return 0.5 if p.get("hazard_flags") else 0.1
+    return SEVERITY.get(p.get("severity") or "Unknown", 0.1)
+
+
+def rerank(points: list[models.ScoredPoint], now: datetime, prm: RetrievalParams) -> list[Hit]:
+    hits = []
+    for pt in points:
+        p = pt.payload or {}
+        age_s = max(0.0, now.timestamp() - p["event_time_ts"])
+        recency = math.pow(2.0, -(age_s / 60.0) / prm.half_life_min)
+        sev = _severity(p)
+        hits.append(Hit(
+            text=p["text"], title=p["title"], source=p["source"], event_id=p["event_id"],
+            event_time=p["event_time"], valid_until=p.get("valid_until"), age_s=age_s,
+            cosine=pt.score, recency=recency, severity=sev,
+            score=prm.w_sem * pt.score + prm.w_rec * recency + prm.w_sev * sev, payload=p))
+    hits.sort(key=lambda h: h.score, reverse=True)
+
+    # keep only the newest nowcast per location, and at most N chunks per event
+    newest_nowcast: dict[str, float] = {}
+    for h in hits:
+        if h.source == "openmeteo_nowcast":
+            loc = h.payload.get("area_desc")
+            newest_nowcast[loc] = max(newest_nowcast.get(loc, 0), h.payload["event_time_ts"])
+    out, per_event = [], {}
+    for h in hits:
+        if h.source == "openmeteo_nowcast" and h.payload["event_time_ts"] < newest_nowcast[h.payload.get("area_desc")]:
+            continue
+        if per_event.get(h.event_id, 0) >= prm.max_chunks_per_event:
+            continue
+        per_event[h.event_id] = per_event.get(h.event_id, 0) + 1
+        out.append(h)
+        if len(out) >= prm.k:
+            break
+    return out
+
+
+class Retriever:
+    def __init__(self, store: VectorStore | None = None):
+        self.store = store or VectorStore()
+        self.embedder = get_embedder()
+
+    def retrieve(self, question: str, lat: float | None = None, lon: float | None = None,
+                 zones: list[str] | None = None, now: datetime | None = None,
+                 params: RetrievalParams | None = None) -> list[Hit]:
+        prm = params or RetrievalParams()
+        now = now or utcnow()
+        if zones is None and lat is not None and lon is not None:
+            zones = geo.zones_for_point(lat, lon)
+        flt = build_filter(now, prm.window_min, zones, lat, lon, prm.radius_km)
+        qv = self.embedder.embed_query(question)
+        candidates = self.store.search(qv, flt, limit=prm.k * prm.oversample)
+        return rerank(candidates, now, prm)

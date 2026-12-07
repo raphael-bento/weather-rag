@@ -1,0 +1,21 @@
+# Watched locations for the 15-minute precipitation/wind nowcast stream (Open-Meteo).
+# NWS alerts are ingested for the whole US; these points only drive the nowcast
+# producer and serve as named shortcuts for queries (`ask --place houston`).
+# The NWS API covers the US only, so every point must be in the US.
+locations:
+  - {id: houston,       name: "Houston, TX",        lat: 29.7604, lon: -95.3698}
+  - {id: new_orleans,   name: "New Orleans, LA",    lat: 29.9511, lon: -90.0715}
+  - {id: miami,         name: "Miami, FL",          lat: 25.7617, lon: -80.1918}
+  - {id: tallahassee,   name: "Tallahassee, FL",    lat: 30.4383, lon: -84.2807}
+  - {id: atlanta,       name: "Atlanta, GA",        lat: 33.7490, lon: -84.3880}
+  - {id: nashville,     name: "Nashville, TN",      lat: 36.1627, lon: -86.7816}
+  - {id: oklahoma_city, name: "Oklahoma City, OK",  lat: 35.4676, lon: -97.5164}
+  - {id: kansas_city,   name: "Kansas City, MO",    lat: 39.0997, lon: -94.5786}
+  - {id: chicago,       name: "Chicago, IL",        lat: 41.8781, lon: -87.6298}
+  - {id: minneapolis,   name: "Minneapolis, MN",    lat: 44.9778, lon: -93.2650}
+  - {id: denver,        name: "Denver, CO",         lat: 39.7392, lon: -104.9903}
+  - {id: phoenix,       name: "Phoenix, AZ",        lat: 33.4484, lon: -112.0740}
+  - {id: los_angeles,   name: "Los Angeles, CA",    lat: 34.0522, lon: -118.2437}
+  - {id: seattle,       name: "Seattle, WA",        lat: 47.6062, lon: -122.3321}
+  - {id: new_york,      name: "New York, NY",       lat: 40.7128, lon: -74.0060}
+  - {id: boston,        name: "Boston, MA",         lat: 42.3601, lon: -71.0589}
