@@ -94,6 +94,9 @@ Run each long-lived command in its own terminal (Windows paths shown; use `.venv
 .venv\Scripts\python -m weather_rag produce-nowcast    # terminal 3: Open-Meteo every 5 min
 ```
 
+`produce-alerts` remembers the alert versions it has published in `data/state/nws_seen.json`,
+so a restart only publishes what is new (`--resend-active` publishes every active alert again).
+
 Ask questions (terminal 4):
 
 ```powershell

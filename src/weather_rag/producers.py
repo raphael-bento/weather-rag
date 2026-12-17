@@ -64,20 +64,66 @@ class Recorder:
             self._f.close()
 
 
-def run_alerts(once: bool = False, record: bool = True) -> None:
+class SeenAlerts:
+    """Alert versions already published, kept on disk across producer restarts (issue 3).
+
+    Without it, a restarted producer re-published every active alert (several
+    hundred) as if it were new: harmless for the index (same Qdrant ids) but
+    those old alerts inflated the end-to-end latency metrics.
+
+    The file only ever holds ids still present in the feed, so it stays small.
+    It is written only after Kafka has acknowledged every message of the poll:
+    if delivery fails, the alerts are not marked as seen and are re-sent on the
+    next start (at-least-once is preserved).
+    """
+
+    def __init__(self, path: Path | None = None, enabled: bool = True):
+        self.path = path or settings.data_dir / "state" / "nws_seen.json"
+        self.ids: set[str] = self._load() if enabled else set()
+
+    def _load(self) -> set[str]:
+        try:
+            ids = set(json.loads(self.path.read_text(encoding="utf-8")))
+        except FileNotFoundError:
+            return set()
+        except (ValueError, TypeError) as e:
+            log.warning("ignoring unreadable %s (%s): all active alerts will be re-sent", self.path, e)
+            return set()
+        log.info("resuming with %d alert versions already published (%s)", len(ids), self.path)
+        return ids
+
+    def save(self, active_ids: set[str] | None = None) -> None:
+        """Persist; with `active_ids` (a full, non-empty feed) forget versions no longer in it."""
+        if active_ids:
+            self.ids &= active_ids
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(sorted(self.ids)), encoding="utf-8")
+        tmp.replace(self.path)        # atomic: a crash never leaves a half-written file
+
+
+def run_alerts(once: bool = False, record: bool = True, resend_active: bool = False) -> None:
     _install_sigint()
     client, producer, rec = nws.NWSAlertsClient(), EventProducer(), Recorder("nws_alerts", record)
-    seen: set[str] = set()
+    state = SeenAlerts(enabled=not resend_active)
+    seen = state.ids
     try:
         while not _stop:
             try:
                 features, fetched = client.fetch()
-                n = 0
+                n, sent_ids = 0, []
+                failed_before = producer.failed
                 for ev in nws.new_events(features, fetched, seen):
                     producer.send(settings.topic_alerts, ev)
                     rec.write(ev)
+                    sent_ids.append(ev.attrs["alert_id"])
                     n += 1
-                producer.flush()
+                if producer.flush() == 0 and producer.failed == failed_before:
+                    active = {f.get("properties", {}).get("id") for f in features} - {None}
+                    state.save(active)   # empty feed (HTTP 304, not modified): keep everything
+                else:
+                    seen.difference_update(sent_ids)   # retry them on the next poll
+                    log.warning("%d messages not acknowledged by Kafka: they will be re-sent", len(sent_ids))
                 log.info("NWS: %d active alerts in feed, %d new versions published (total seen %d)",
                          len(features), n, len(seen))
             except requests.RequestException as e:
