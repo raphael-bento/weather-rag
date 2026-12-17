@@ -1,0 +1,226 @@
+{
+  "created": "2026-12-17T16:49:11+00:00",
+  "seed": 42,
+  "hardware": {
+    "machine": "arm64",
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "cpu": "Apple M1 Pro",
+    "cores": "8",
+    "ram_gb": 16,
+    "python": "3.12.16",
+    "qdrant": "1.20.3",
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "partitions": 3,
+    "key_strategy": "entity"
+  },
+  "scenarios": {
+    "indexer-kill@session45s": {
+      "run": "ft-ikill-1797525285",
+      "kill_after_s": 15.67,
+      "down_s": 15,
+      "session_timeout_ms": 45000,
+      "resume_after_restart_s": 27.62,
+      "catch_up_after_restart_s": 59.1,
+      "max_lag": 708,
+      "marks": [
+        [
+          2.05,
+          "indexer started"
+        ],
+        [
+          17.74,
+          "indexer killed (SIGKILL)"
+        ],
+        [
+          34.8,
+          "indexer restarted"
+        ],
+        [
+          152.59,
+          "indexer exited (idle)"
+        ]
+      ],
+      "events_sent": 708,
+      "producer_delivered": 708,
+      "producer_failed": 0,
+      "kafka_messages": 708,
+      "expected_points": 852,
+      "missing_points": 0,
+      "points_in_qdrant": 852,
+      "events_indexed_once_or_more": 708,
+      "events_processed_twice": 0,
+      "no_loss": true,
+      "no_duplicates": true
+    },
+    "indexer-crash-before-commit@session45s": {
+      "run": "ft-icrash-1797525441",
+      "crash_after_batch": 3,
+      "exit_code": 137,
+      "down_s": 15,
+      "session_timeout_ms": 45000,
+      "resume_after_restart_s": 30.84,
+      "catch_up_after_restart_s": 63.3,
+      "max_lag": 708,
+      "marks": [
+        [
+          2.05,
+          "indexer started (crash injected)"
+        ],
+        [
+          14.43,
+          "indexer crashed (exit 137) after upsert of batch 3, before commit"
+        ],
+        [
+          31.47,
+          "indexer restarted"
+        ],
+        [
+          154.61,
+          "indexer exited (idle)"
+        ]
+      ],
+      "events_sent": 708,
+      "producer_delivered": 708,
+      "producer_failed": 0,
+      "kafka_messages": 708,
+      "expected_points": 852,
+      "missing_points": 0,
+      "points_in_qdrant": 852,
+      "events_indexed_once_or_more": 708,
+      "events_processed_twice": 0,
+      "no_loss": true,
+      "no_duplicates": true
+    },
+    "indexer-kill@session10s": {
+      "run": "ft-ikill-1797525601",
+      "kill_after_s": 15.67,
+      "down_s": 15,
+      "session_timeout_ms": 10000,
+      "resume_after_restart_s": 3.48,
+      "catch_up_after_restart_s": 33.41,
+      "max_lag": 708,
+      "marks": [
+        [
+          1.85,
+          "indexer started"
+        ],
+        [
+          17.53,
+          "indexer killed (SIGKILL)"
+        ],
+        [
+          34.58,
+          "indexer restarted"
+        ],
+        [
+          127.18,
+          "indexer exited (idle)"
+        ]
+      ],
+      "events_sent": 708,
+      "producer_delivered": 708,
+      "producer_failed": 0,
+      "kafka_messages": 708,
+      "expected_points": 852,
+      "missing_points": 0,
+      "points_in_qdrant": 852,
+      "events_indexed_once_or_more": 708,
+      "events_processed_twice": 0,
+      "no_loss": true,
+      "no_duplicates": true
+    },
+    "indexer-crash-before-commit@session10s": {
+      "run": "ft-icrash-1797526018",
+      "crash_after_batch": 3,
+      "at_crash": {
+        "events_committed_in_kafka": 128,
+        "events_in_qdrant": 192,
+        "written_but_not_committed": 64
+      },
+      "exit_code": 137,
+      "down_s": 15,
+      "session_timeout_ms": 10000,
+      "resume_after_restart_s": 4.53,
+      "catch_up_after_restart_s": 38.05,
+      "max_lag": 708,
+      "marks": [
+        [
+          2.05,
+          "indexer started (crash injected)"
+        ],
+        [
+          15.05,
+          "indexer crashed (exit 137) after upsert of batch 3, before commit"
+        ],
+        [
+          16.57,
+          "at crash: {'events_committed_in_kafka': 128, 'events_in_qdrant': 192, 'written_but_not_committed': 64}"
+        ],
+        [
+          33.63,
+          "indexer restarted"
+        ],
+        [
+          131.82,
+          "indexer exited (idle)"
+        ]
+      ],
+      "events_sent": 708,
+      "producer_delivered": 708,
+      "producer_failed": 0,
+      "kafka_messages": 708,
+      "expected_points": 852,
+      "missing_points": 0,
+      "points_in_qdrant": 852,
+      "events_indexed_once_or_more": 708,
+      "events_processed_twice": 0,
+      "no_loss": true,
+      "no_duplicates": true
+    },
+    "broker-kill": {
+      "run": "ft-bkill-1797525864",
+      "rate": 10,
+      "kill_after_s": 8.18,
+      "down_s": 15,
+      "lag_zero_after_restart_s": 34.25,
+      "max_lag": 337,
+      "marks": [
+        [
+          2.05,
+          "indexer started"
+        ],
+        [
+          5.06,
+          "producer started (10 events/s, 400 events)"
+        ],
+        [
+          13.28,
+          "killed 11323 (SIGKILL)"
+        ],
+        [
+          42.81,
+          "broker restarted (up after 14.5 s)"
+        ],
+        [
+          45.48,
+          "producer done (all acknowledged)"
+        ],
+        [
+          131.12,
+          "indexer exited (idle)"
+        ]
+      ],
+      "events_sent": 400,
+      "producer_delivered": 400,
+      "producer_failed": 0,
+      "kafka_messages": 400,
+      "expected_points": 535,
+      "missing_points": 0,
+      "points_in_qdrant": 535,
+      "events_indexed_once_or_more": 400,
+      "events_processed_twice": 13,
+      "no_loss": true,
+      "no_duplicates": true
+    }
+  }
+}
