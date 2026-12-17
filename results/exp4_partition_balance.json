@@ -1,0 +1,193 @@
+{
+  "inputs": [
+    "data/samples/nws_alerts_sample.jsonl"
+  ],
+  "results": [
+    {
+      "strategy": "entity",
+      "partitions": 3,
+      "messages": 692,
+      "distinct_keys": 687,
+      "per_partition": [
+        224,
+        271,
+        197
+      ],
+      "max_share": 0.392,
+      "imbalance_max_over_mean": 1.175,
+      "top_keys": [
+        [
+          "urn:oid:2.49.0.1.840.0.962832074c339d8e0d059a5bea1a299f6e0e8d96.004.1",
+          2
+        ],
+        [
+          "urn:oid:2.49.0.1.840.0.ae1a1a868c354b5e8bcdd88bf7da88c3d2075846.006.1",
+          2
+        ],
+        [
+          "urn:oid:2.49.0.1.840.0.ae1a1a868c354b5e8bcdd88bf7da88c3d2075846.005.1",
+          2
+        ]
+      ]
+    },
+    {
+      "strategy": "event_type",
+      "partitions": 3,
+      "messages": 692,
+      "distinct_keys": 30,
+      "per_partition": [
+        445,
+        183,
+        64
+      ],
+      "max_share": 0.643,
+      "imbalance_max_over_mean": 1.929,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          385
+        ],
+        [
+          "Gale Warning",
+          133
+        ],
+        [
+          "Wind Advisory",
+          37
+        ]
+      ]
+    },
+    {
+      "strategy": "entity",
+      "partitions": 6,
+      "messages": 692,
+      "distinct_keys": 687,
+      "per_partition": [
+        102,
+        124,
+        88,
+        122,
+        147,
+        109
+      ],
+      "max_share": 0.212,
+      "imbalance_max_over_mean": 1.275,
+      "top_keys": [
+        [
+          "urn:oid:2.49.0.1.840.0.962832074c339d8e0d059a5bea1a299f6e0e8d96.004.1",
+          2
+        ],
+        [
+          "urn:oid:2.49.0.1.840.0.ae1a1a868c354b5e8bcdd88bf7da88c3d2075846.006.1",
+          2
+        ],
+        [
+          "urn:oid:2.49.0.1.840.0.ae1a1a868c354b5e8bcdd88bf7da88c3d2075846.005.1",
+          2
+        ]
+      ]
+    },
+    {
+      "strategy": "event_type",
+      "partitions": 6,
+      "messages": 692,
+      "distinct_keys": 30,
+      "per_partition": [
+        408,
+        160,
+        33,
+        37,
+        23,
+        31
+      ],
+      "max_share": 0.59,
+      "imbalance_max_over_mean": 3.538,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          385
+        ],
+        [
+          "Gale Warning",
+          133
+        ],
+        [
+          "Wind Advisory",
+          37
+        ]
+      ]
+    },
+    {
+      "strategy": "entity",
+      "partitions": 12,
+      "messages": 692,
+      "distinct_keys": 687,
+      "per_partition": [
+        45,
+        57,
+        40,
+        62,
+        82,
+        60,
+        57,
+        67,
+        48,
+        60,
+        65,
+        49
+      ],
+      "max_share": 0.118,
+      "imbalance_max_over_mean": 1.422,
+      "top_keys": [
+        [
+          "urn:oid:2.49.0.1.840.0.962832074c339d8e0d059a5bea1a299f6e0e8d96.004.1",
+          2
+        ],
+        [
+          "urn:oid:2.49.0.1.840.0.ae1a1a868c354b5e8bcdd88bf7da88c3d2075846.006.1",
+          2
+        ],
+        [
+          "urn:oid:2.49.0.1.840.0.ae1a1a868c354b5e8bcdd88bf7da88c3d2075846.005.1",
+          2
+        ]
+      ]
+    },
+    {
+      "strategy": "event_type",
+      "partitions": 12,
+      "messages": 692,
+      "distinct_keys": 30,
+      "per_partition": [
+        3,
+        16,
+        4,
+        0,
+        11,
+        21,
+        405,
+        144,
+        29,
+        37,
+        12,
+        10
+      ],
+      "max_share": 0.585,
+      "imbalance_max_over_mean": 7.023,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          385
+        ],
+        [
+          "Gale Warning",
+          133
+        ],
+        [
+          "Wind Advisory",
+          37
+        ]
+      ]
+    }
+  ]
+}

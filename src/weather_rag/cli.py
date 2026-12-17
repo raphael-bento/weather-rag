@@ -54,7 +54,8 @@ def cmd_produce_nowcast(args) -> None:
 def cmd_replay(args) -> None:
     from .producers import replay
     paths = [Path(p) for p in args.files]
-    stats = replay(paths, speed=args.speed, retime=not args.no_retime, id_suffix=args.id_suffix, limit=args.limit)
+    stats = replay(paths, speed=args.speed, retime=not args.no_retime, id_suffix=args.id_suffix, limit=args.limit,
+                   key_strategy=args.partition_key)
     print(json.dumps(stats))
 
 
@@ -158,6 +159,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--no-retime", action="store_true", help="keep original timestamps")
     p.add_argument("--id-suffix", default="", help="append to event ids (index the same data again as new docs)")
     p.add_argument("--limit", type=int)
+    p.add_argument("--partition-key", choices=["entity", "event_type"], default=None,
+                   help="Kafka key strategy (default: PARTITION_KEY env, else entity); event_type = legacy, experiment 4")
     p.set_defaults(func=cmd_replay)
 
     p = sub.add_parser("index", help="consume Kafka and index into Qdrant")

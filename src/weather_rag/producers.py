@@ -144,18 +144,19 @@ def _shift(ev: WeatherEvent, delta: timedelta, id_suffix: str) -> WeatherEvent:
 
 
 def replay(paths: list[Path], speed: float = 1.0, retime: bool = True, id_suffix: str = "",
-           limit: int | None = None) -> dict:
+           limit: int | None = None, key_strategy: str | None = None) -> dict:
     """Publish recorded events.
 
     speed   1.0 = original inter-arrival times, 10 = ten times faster, 0 = as fast as possible.
     retime  shift every timestamp so the first event looks like it happened now
             (otherwise recency-weighted retrieval would treat replayed data as old).
+    key_strategy  Kafka key, "entity" (default) or "event_type" (experiment 4).
     """
     _install_sigint()
     events = load_recordings(paths)[:limit]
     if not events:
         raise SystemExit("no events in recordings")
-    producer = EventProducer()
+    producer = EventProducer(key_strategy=key_strategy)
     t0_rec = parse_iso(events[0].ingest_time)
     t0_wall = utcnow()
     delta = (t0_wall - t0_rec) if retime else timedelta(0)
@@ -174,6 +175,8 @@ def replay(paths: list[Path], speed: float = 1.0, retime: bool = True, id_suffix
     producer.flush()
     elapsed = time.perf_counter() - start
     stats = {"events": producer.delivered, "failed": producer.failed, "seconds": round(elapsed, 3),
-             "events_per_s": round(producer.delivered / elapsed, 1) if elapsed else None}
+             "events_per_s": round(producer.delivered / elapsed, 1) if elapsed else None,
+             "key_strategy": producer.keys.strategy,
+             "per_partition": {f"{t}[{p}]": n for (t, p), n in sorted(producer.per_partition.items())}}
     log.info("replay done: %s", json.dumps(stats))
     return stats

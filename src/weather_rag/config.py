@@ -41,6 +41,9 @@ class Settings:
     topic_dlq: str = "weather.dlq"            # messages the indexer could not parse
     topic_partitions: int = 3
     indexer_group: str = "weather-indexer"
+    # Kafka message key: "entity" (one key per alert chain / location) or "event_type"
+    # (legacy, hot partition; only for experiment 4). See partitioning.py.
+    partition_key_strategy: str = _env("PARTITION_KEY", "entity")
 
     # Sources
     nws_user_agent: str = _env("NWS_USER_AGENT", "dsp-weather-rag/0.1 (M2 DS student project)")
