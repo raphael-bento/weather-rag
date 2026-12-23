@@ -152,6 +152,33 @@ experiment 4:
 .venv\Scripts\python -m pytest -q
 ```
 
+### Benchmarks and fault-tolerance tests
+
+These scripts drive the real pipeline (Kafka + Qdrant server + `python -m weather_rag index` as a
+subprocess), always from empty topics and an empty collection, on the 708 sample events. They
+write their results under `results/`; `scripts/plot_results.py` draws the figures in
+`results/figures/` (needs `pip install matplotlib`). The numbers and their discussion are in
+`report/performance_results.md`.
+
+```bash
+python scripts/benchmark.py throughput --repeats 3 --batch-sizes 16 64 128   # burst, events/s
+python scripts/benchmark.py latency --rates 2 5 10 20 40 --events 300        # p50/p95/p99 per stage
+python scripts/fault_tolerance.py            # kill the indexer / crash before commit / kill the broker
+python scripts/exp4_live.py --instances 3    # experiment 4: 3 indexers drain a burst, per key strategy
+python scripts/plot_results.py
+```
+
+`fault_tolerance.py` kills and restarts the broker, so it needs the local broker below (not the
+Docker one). Without Docker, both services also run as native processes, with the same settings
+as `docker-compose.yml` (Java 17+, the [Kafka 4.3 binary](https://kafka.apache.org/downloads) and
+the [Qdrant release binary](https://github.com/qdrant/qdrant/releases)):
+
+```bash
+KAFKA_HOME=~/kafka_2.13-4.3.2 scripts/kafka_local.sh start     # stop | kill | status | reset
+QDRANT_BIN=~/qdrant/qdrant scripts/qdrant_local.sh start
+python -m weather_rag init
+```
+
 ## Data sources
 
 | Source | Endpoint | Key | Content |
@@ -185,6 +212,10 @@ First measurements (laptop, 16 cores, CPU only, cold start with 708 events):
 | Retrieval (embed query + filtered search + re-rank) | ~35–45 ms |
 | Steady state, fetched → searchable (16 nowcasts, indexer already running) | ~1.3 s (Kafka 0.55 s, embed 0.7 s, upsert 22 ms) |
 
+Full benchmark with repeats, percentiles and fault tests (M1 Pro, Qdrant server): see
+`report/performance_results.md` (about 29k events/s produced, 16 events/s indexed, p50 0.4 s /
+p99 0.8 s from produce to searchable at 2 events/s).
+
 Live NWS traffic is a few new alert versions per minute, so the indexer has a large margin.
 Throughput is reported here only for cold starts and replays.
 
@@ -194,8 +225,10 @@ Throughput is reported here only for cold starts and replays.
 - [x] Live producers (NWS alerts, Open-Meteo nowcast), recorder, replayer
 - [x] Streaming indexer with at-least-once commits, idempotent upserts, DLQ, supersession, retention
 - [x] Location-filtered, recency-weighted retrieval; Claude / extractive generation; CLI
-- [ ] Benchmark scripts: throughput vs. batch size and embedding model, latency percentiles, freshness
-- [ ] Fault-tolerance experiments: kill/restart the indexer and broker mid-stream, check no loss and no duplicates
+- [x] Benchmark scripts: throughput vs. batch size, latency percentiles per stage (`scripts/benchmark.py`)
+- [ ] Benchmark: other embedding models, retrieval freshness
+- [x] Fault-tolerance experiments: kill/restart the indexer and broker mid-stream, no loss and no duplicates (`scripts/fault_tolerance.py`)
+- [x] Experiment 4: Kafka key, offline balance and live drain with 3 indexers
 - [ ] Retrieval evaluation: labelled question set, recency-weight ablation, extractive vs. LLM
 - [ ] Road-closure source (state DOT 511 feeds) for the second half of the example query
 - [ ] Demo UI (Streamlit) for the defense

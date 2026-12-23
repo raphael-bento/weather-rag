@@ -1,0 +1,172 @@
+{
+  "mode": "throughput",
+  "created": "2026-12-17T16:22:32+00:00",
+  "hardware": {
+    "machine": "arm64",
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "cpu": "Apple M1 Pro",
+    "cores": "8",
+    "ram_gb": 16,
+    "python": "3.12.16",
+    "qdrant": "1.20.3",
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "partitions": 3,
+    "key_strategy": "entity"
+  },
+  "samples": [
+    "nws_alerts_sample.jsonl",
+    "openmeteo_nowcast_sample.jsonl"
+  ],
+  "repeats": 3,
+  "summary": {
+    "16": {
+      "produce_events_per_s": {
+        "mean": 29827.0,
+        "std": 562.65
+      },
+      "index_events_per_s": {
+        "mean": 14.34,
+        "std": 0.36
+      }
+    },
+    "64": {
+      "produce_events_per_s": {
+        "mean": 28835.8,
+        "std": 1310.68
+      },
+      "index_events_per_s": {
+        "mean": 15.98,
+        "std": 0.17
+      }
+    },
+    "128": {
+      "produce_events_per_s": {
+        "mean": 29294.57,
+        "std": 1491.39
+      },
+      "index_events_per_s": {
+        "mean": 16.49,
+        "std": 0.03
+      }
+    }
+  },
+  "runs": [
+    {
+      "run": "tp-b16-r0-1797524093",
+      "batch_size": 16,
+      "repeat": 0,
+      "produced": 708,
+      "produce_events_per_s": 30039.4,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 48.84,
+      "index_events_per_s": 14.5,
+      "embed_share": 0.979,
+      "upsert_share": 0.009
+    },
+    {
+      "run": "tp-b16-r1-1797524147",
+      "batch_size": 16,
+      "repeat": 1,
+      "produced": 708,
+      "produce_events_per_s": 30384.9,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 51.15,
+      "index_events_per_s": 13.84,
+      "embed_share": 0.979,
+      "upsert_share": 0.009
+    },
+    {
+      "run": "tp-b16-r2-1797524204",
+      "batch_size": 16,
+      "repeat": 2,
+      "produced": 708,
+      "produce_events_per_s": 29056.7,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 48.23,
+      "index_events_per_s": 14.68,
+      "embed_share": 0.979,
+      "upsert_share": 0.009
+    },
+    {
+      "run": "tp-b64-r0-1797524258",
+      "batch_size": 64,
+      "repeat": 0,
+      "produced": 708,
+      "produce_events_per_s": 30668.0,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 43.87,
+      "index_events_per_s": 16.14,
+      "embed_share": 0.983,
+      "upsert_share": 0.004
+    },
+    {
+      "run": "tp-b64-r1-1797524307",
+      "batch_size": 64,
+      "repeat": 1,
+      "produced": 708,
+      "produce_events_per_s": 27676.6,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 44.97,
+      "index_events_per_s": 15.74,
+      "embed_share": 0.984,
+      "upsert_share": 0.004
+    },
+    {
+      "run": "tp-b64-r2-1797524357",
+      "batch_size": 64,
+      "repeat": 2,
+      "produced": 708,
+      "produce_events_per_s": 28162.8,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 44.1,
+      "index_events_per_s": 16.05,
+      "embed_share": 0.984,
+      "upsert_share": 0.004
+    },
+    {
+      "run": "tp-b128-r0-1797524407",
+      "batch_size": 128,
+      "repeat": 0,
+      "produced": 708,
+      "produce_events_per_s": 28941.5,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 43.04,
+      "index_events_per_s": 16.45,
+      "embed_share": 0.984,
+      "upsert_share": 0.004
+    },
+    {
+      "run": "tp-b128-r1-1797524455",
+      "batch_size": 128,
+      "repeat": 1,
+      "produced": 708,
+      "produce_events_per_s": 27670.3,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 42.83,
+      "index_events_per_s": 16.53,
+      "embed_share": 0.984,
+      "upsert_share": 0.004
+    },
+    {
+      "run": "tp-b128-r2-1797524503",
+      "batch_size": 128,
+      "repeat": 2,
+      "produced": 708,
+      "produce_events_per_s": 31271.9,
+      "indexed": 708,
+      "points_in_qdrant": 852,
+      "index_seconds": 42.9,
+      "index_events_per_s": 16.5,
+      "embed_share": 0.984,
+      "upsert_share": 0.004
+    }
+  ]
+}
