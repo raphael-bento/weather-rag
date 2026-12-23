@@ -64,8 +64,3 @@ class WeatherEvent:
     @classmethod
     def from_json(cls, raw: bytes | str) -> "WeatherEvent":
         return cls(**json.loads(raw))
-
-    @property
-    def key(self) -> str:
-        """Kafka partition key: all versions of the same alert / location go to one partition (ordering)."""
-        return self.attrs.get("partition_key", self.event_id)

@@ -15,6 +15,7 @@ from typing import Any, Iterator
 import requests
 
 from ..config import settings
+from ..partitioning import vtec_event_key
 from ..schema import WeatherEvent, parse_iso, to_iso, utcnow
 
 log = logging.getLogger(__name__)
@@ -68,6 +69,7 @@ def _iso_or_none(s: str | None) -> str | None:
 def feature_to_event(feature: dict[str, Any], ingest_time: datetime) -> WeatherEvent:
     p = feature["properties"]
     lat, lon = _centroid(feature.get("geometry"))
+    vtec = list((p.get("parameters") or {}).get("VTEC") or [])
     expires = p.get("ends") or p.get("expires")
     title = p.get("headline") or f"{p.get('event')} for {p.get('areaDesc')}"
 
@@ -105,7 +107,9 @@ def feature_to_event(feature: dict[str, Any], ingest_time: datetime) -> WeatherE
             "references": [r.get("identifier") for r in p.get("references") or []],
             "area_desc": p.get("areaDesc"),
             "sender": p.get("senderName"),
-            "partition_key": p.get("event") or "nws",  # same event type -> same partition
+            "vtec": vtec,
+            # Stable across all versions of this alert: the Kafka key (see partitioning.py).
+            "vtec_key": vtec_event_key(vtec),
         },
     )
 
