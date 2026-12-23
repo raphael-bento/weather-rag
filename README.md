@@ -183,7 +183,7 @@ python -m weather_rag init
 
 | Source | Endpoint | Key | Content |
 |---|---|---|---|
-| NOAA / NWS alerts | `https://api.weather.gov/alerts/active` ([docs](https://www.weather.gov/documentation/services-web-api)) | none (User-Agent required) | every active US CAP alert: event, severity/urgency/certainty, areas (UGC zones), description, instructions, `references` to replaced versions |
+| NOAA / NWS alerts | `https://api.weather.gov/alerts/active`, and `/alerts?message_type=cancel` for cancellations ([docs](https://www.weather.gov/documentation/services-web-api)) | none (User-Agent required) | every active US CAP alert: event, severity/urgency/certainty, areas (UGC zones), description, instructions, `references` to replaced versions |
 | NWS points | `https://api.weather.gov/points/{lat},{lon}` | none | zone codes containing a point (location matching) |
 | Open-Meteo | `https://api.open-meteo.com/v1/forecast?minutely_15=...` ([docs](https://open-meteo.com/en/docs)) | none | 15-min precipitation, weather code and gusts for the next 2 h (NOAA HRRR in the US) |
 

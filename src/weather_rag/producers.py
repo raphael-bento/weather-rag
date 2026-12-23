@@ -1,7 +1,8 @@
 """Producers: live API pollers and a replayer, all writing WeatherEvents to Kafka.
 
-* `run_alerts`  polls NWS /alerts/active every NWS_POLL_SECONDS and publishes each
-                new alert version to `weather.alerts`.
+* `run_alerts`  polls NWS /alerts/active every NWS_POLL_SECONDS, plus the Cancel messages
+                sent since the last poll (the active feed never contains them), and
+                publishes each new alert version to `weather.alerts`.
 * `run_nowcast` polls Open-Meteo every NOWCAST_POLL_SECONDS for every watched
                 location and publishes to `weather.nowcast`.
 * `replay`      re-publishes recorded events (JSONL) at original pace, at a
@@ -102,30 +103,74 @@ class SeenAlerts:
         tmp.replace(self.path)        # atomic: a crash never leaves a half-written file
 
 
+class CancellationClock:
+    """Time up to which Cancel messages have been published, kept across restarts.
+
+    It only moves forward after a successful poll whose messages Kafka acknowledged,
+    so cancellations sent while the producer was down or failing are fetched later.
+    """
+    OVERLAP = timedelta(minutes=10)     # messages can appear in the API after their `sent` time
+    FIRST_START = timedelta(hours=24)
+    API_HISTORY = timedelta(days=7)
+
+    def __init__(self, path: Path | None = None, resume: bool = True):
+        self.path = path or settings.data_dir / "state" / "nws_cancellations.txt"
+        self.done: datetime | None = None
+        if resume and self.path.exists():
+            try:
+                self.done = parse_iso(self.path.read_text(encoding="utf-8").strip())
+            except ValueError:
+                log.warning("ignoring unreadable %s", self.path)
+
+    def since(self, now: datetime) -> datetime:
+        if self.done is None:
+            return now - self.FIRST_START
+        return max(self.done - self.OVERLAP, now - self.API_HISTORY)
+
+    def advance(self, to: datetime) -> None:
+        self.done = to
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(to_iso(to), encoding="utf-8")
+        tmp.replace(self.path)
+
+
 def run_alerts(once: bool = False, record: bool = True, resend_active: bool = False) -> None:
     _install_sigint()
     client, producer, rec = nws.NWSAlertsClient(), EventProducer(), Recorder("nws_alerts", record)
     state = SeenAlerts(enabled=not resend_active)
     seen = state.ids
+    clock = CancellationClock(resume=not resend_active)
+    cancel_ids: set[str] = set()
     try:
         while not _stop:
             try:
                 features, fetched = client.fetch()
+                try:
+                    cancels, cancels_ok = client.fetch_cancellations(clock.since(fetched)), True
+                    cancel_ids = {f.get("properties", {}).get("id") for f in cancels} - {None}
+                except requests.RequestException as e:
+                    cancels, cancels_ok = [], False
+                    log.warning("NWS cancellations poll failed: %s (retrying next cycle)", e)
                 n, sent_ids = 0, []
                 failed_before = producer.failed
-                for ev in nws.new_events(features, fetched, seen):
+                for ev in nws.new_events(features + cancels, fetched, seen):
                     producer.send(settings.topic_alerts, ev)
                     rec.write(ev)
                     sent_ids.append(ev.attrs["alert_id"])
                     n += 1
                 if producer.flush() == 0 and producer.failed == failed_before:
                     active = {f.get("properties", {}).get("id") for f in features} - {None}
-                    state.save(active)   # empty feed (HTTP 304, not modified): keep everything
+                    # empty feed (HTTP 304, not modified): keep everything
+                    state.save(active | cancel_ids if active else None)
+                    if cancels_ok:
+                        clock.advance(fetched)
                 else:
                     seen.difference_update(sent_ids)   # retry them on the next poll
+                    client.forget_etag()
                     log.warning("%d messages not acknowledged by Kafka: they will be re-sent", len(sent_ids))
-                log.info("NWS: %d active alerts in feed, %d new versions published (total seen %d)",
-                         len(features), n, len(seen))
+                log.info("NWS: %d active alerts in feed, %d cancellations, %d new versions published (total seen %d)",
+                         len(features), len(cancels), n, len(seen))
             except requests.RequestException as e:
                 log.warning("NWS poll failed: %s (retrying next cycle)", e)
             if once:
