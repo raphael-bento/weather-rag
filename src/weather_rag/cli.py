@@ -51,6 +51,11 @@ def cmd_produce_nowcast(args) -> None:
     run_nowcast(once=args.once, record=not args.no_record)
 
 
+def cmd_produce_roads(args) -> None:
+    from .producers import run_roads
+    run_roads(once=args.once, record=not args.no_record, url=args.url)
+
+
 def cmd_replay(args) -> None:
     from .producers import replay
     paths = [Path(p) for p in args.files]
@@ -123,7 +128,7 @@ def cmd_status(args) -> None:
     if not s.c.collection_exists(s.name):
         sys.exit("collection does not exist: run `python -m weather_rag init`")
     out = {"points": s.count()}
-    for src in ("nws_alert", "openmeteo_nowcast"):
+    for src in ("nws_alert", "openmeteo_nowcast", "road_event"):
         out[src] = s.c.count(s.name, exact=True, count_filter=models.Filter(must=[
             models.FieldCondition(key="source", match=models.MatchValue(value=src))])).count
     out["superseded"] = s.c.count(s.name, exact=True, count_filter=models.Filter(must=[
@@ -147,10 +152,14 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_init)
 
     for name, fn, h in (("produce-alerts", cmd_produce_alerts, "poll NWS alerts into Kafka"),
-                        ("produce-nowcast", cmd_produce_nowcast, "poll Open-Meteo nowcasts into Kafka")):
+                        ("produce-nowcast", cmd_produce_nowcast, "poll Open-Meteo nowcasts into Kafka"),
+                        ("produce-roads", cmd_produce_roads, "poll WZDx road closures into Kafka")):
         p = sub.add_parser(name, help=h)
         p.add_argument("--once", action="store_true", help="single poll then exit")
         p.add_argument("--no-record", action="store_true", help="do not write data/recordings/*.jsonl")
+        if name == "produce-roads":
+            from .sources.roads import FDOT_WZDX_URL
+            p.add_argument("--url", default=FDOT_WZDX_URL, help="WZDx v4 GeoJSON feed URL")
         p.set_defaults(func=fn)
 
     p = sub.add_parser("replay", help="replay recorded events into Kafka")

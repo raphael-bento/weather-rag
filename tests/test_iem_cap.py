@@ -44,6 +44,10 @@ SAMPLE_FLASH_FLOOD = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
             <value>/O.CON.KHGX.FF.W.0042.000000T0000Z-261202T0315Z/</value>
         </parameter>
         <parameter>
+            <valueName>expiredReferences</valueName>
+            <value>w-nws.webmaster@noaa.gov,2.49.0.1.840.0.old999.001.1,2026-12-01T16:00:00-06:00</value>
+        </parameter>
+        <parameter>
             <valueName>flashFloodDamageThreat</valueName>
             <value>CONSIDERABLE</value>
         </parameter>
@@ -86,7 +90,11 @@ def test_parse_cap_flash_flood_fields():
     assert ev.lat is not None and abs(ev.lat - 29.75) < 1e-6
     assert ev.lon is not None and abs(ev.lon - (-95.35)) < 1e-6
     assert ev.attrs["message_type"] == "Update"
-    assert ev.attrs["references"] == ["urn:oid:2.49.0.1.840.0.abc000.001.1"]
+    assert ev.attrs["references"] == [
+        "urn:oid:2.49.0.1.840.0.abc000.001.1",
+        "urn:oid:2.49.0.1.840.0.old999.001.1",
+    ]
+    assert ev.attrs["vtec_key"] == "vtec:KHGX.FF.W.0042"
     assert ev.attrs["severity"] == "Severe"
     assert ev.attrs["flash_flood_damage_threat"] == "CONSIDERABLE"
     assert "Turn around, don't drown" in ev.text

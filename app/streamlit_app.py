@@ -295,6 +295,51 @@ def retime_to_now(events: list[WeatherEvent], now: datetime) -> list[WeatherEven
     return out
 
 
+def filter_active_events(events: list[WeatherEvent], now: datetime,
+                         window_min: float = 60.0) -> list[WeatherEvent]:
+    """Filter offline replay events to match live retriever semantics:
+    drop future events, replaced (superseded) alerts, Cancel / Past ended notices,
+    and expired alerts/road events.
+    """
+    cutoff_future = now + timedelta(seconds=60)
+    cutoff_nowcast = now - timedelta(minutes=window_min)
+
+    # First pass: collect every alert version replaced by any event visible at `now`.
+    replaced_ids: set[str] = set()
+    visible: list[WeatherEvent] = []
+    for e in events:
+        if parse_iso(e.event_time) > cutoff_future:
+            continue
+        visible.append(e)
+        if e.source == "nws_alert":
+            for ref in e.attrs.get("references") or []:
+                if ref:
+                    replaced_ids.add(ref)
+
+    active: list[WeatherEvent] = []
+    for e in visible:
+        if e.source == "nws_alert":
+            aid = e.attrs.get("alert_id")
+            if aid and aid in replaced_ids:
+                continue
+            if e.attrs.get("urgency") == "Past" or e.attrs.get("message_type") == "Cancel":
+                continue
+            if "HAS EXPIRED" in (e.title or "").upper():
+                continue
+            if e.valid_until and parse_iso(e.valid_until) < now:
+                continue
+        elif e.source == "road_event":
+            if e.valid_until and parse_iso(e.valid_until) < now:
+                continue
+        elif e.source == "openmeteo_nowcast":
+            still_valid = bool(e.valid_until and parse_iso(e.valid_until) >= now)
+            recent = parse_iso(e.event_time) >= cutoff_nowcast
+            if not (still_valid or recent):
+                continue
+        active.append(e)
+    return active
+
+
 def replay_retrieve(
     question: str,
     events: list[WeatherEvent],
@@ -309,6 +354,7 @@ def replay_retrieve(
     w_sev: float,
     radius_km: float,
 ) -> list[DemoHit]:
+    events = filter_active_events(events, now)
     q_tokens = _tokenize(question)
     place_tokens = _tokenize(place_name or "") - {"county", "watched", "city", "united", "states"}
     hits: list[DemoHit] = []
@@ -781,11 +827,11 @@ def main() -> None:
         st.subheader("Answer Mode")
         backend = st.selectbox("Mode", ["extractive", "anthropic"], index=0)
 
-    # Load replay events + session-injected canary events
+    # Load replay events + session-injected canary events (filter expired & replaced alerts)
     now = utcnow()
     base_events = retime_to_now(load_jsonl_files(selected_paths), now)
     injected = st.session_state["injected_events"]
-    all_replay_events = list(injected) + base_events
+    all_replay_events = filter_active_events(list(injected) + base_events, now)
 
     # --- Top Telemetry Strip ---------------------------------------------------
     m1, m2, m3, m4 = st.columns(4)

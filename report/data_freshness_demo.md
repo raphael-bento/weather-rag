@@ -51,14 +51,14 @@ Measured on Windows 11 (Python 3.13.9, CPU-only ONNX `BAAI/bge-small-en-v1.5`) w
 
 #### Canary Probe End-to-End Propagation (`results/freshness_canary.json`, `results/figures/freshness_canary.png`)
 
-Across 10 synthetic `TEST PROBE` Flash Flood Warnings injected into Kafka (`weather.alerts`) for Houston, TX (10/10 retrieved and surfaced in the answer):
+Across 10 synthetic `TEST PROBE` Flash Flood Warnings injected directly into Kafka (`weather.alerts`) for Houston, TX (10/10 retrieved and surfaced in the answer):
 
-| Metric | Mean | Min | p50 | p95 | Max |
+| Metric (measured from Kafka produce) | Mean | Min | p50 | p95 | Max |
 |---|---|---|---|---|---|
-| Inject → Retrieved in Qdrant | **0.575 s** | 0.210 s | **0.615 s** | **0.787 s** | 0.811 s |
-| Inject → Mentioned in Answer (`extractive`) | **0.575 s** | 0.211 s | **0.615 s** | **0.787 s** | 0.811 s |
+| Kafka Produce → Retrieved in Qdrant | **0.575 s** | 0.210 s | **0.615 s** | **0.787 s** | 0.811 s |
+| Kafka Produce → Mentioned in Answer (`extractive`) | **0.575 s** | 0.211 s | **0.615 s** | **0.787 s** | 0.811 s |
 
-End-to-end freshness stays **sub-second** (p95 < 0.8 s), tightly bounded by the Kafka consumer poll interval (`0.5 s`) plus CPU embedding (~50 ms for a single alert) and Qdrant upsert (~20 ms).
+This **0.615 s median (p95 < 0.8 s)** timer starts **when the alert is published to Kafka** (`Kafka produce → Indexer → Qdrant → Answer`); it isolates our internal streaming pipeline propagation delay (bounded by the 0.5 s Kafka consumer poll interval, ~50 ms CPU embedding, and ~20 ms Qdrant upsert) and does not include upstream NWS API polling delay (up to 30 s) or external LLM generation time.
 
 #### Age of Information — Recency-Weighted vs. Cosine-Only (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
 
@@ -69,7 +69,7 @@ Across 32 live location-scoped queries (2 query templates × 16 watched US citie
 | **Recency-Weighted (`w_rec=0.3`, `h=30 min`)** | **3.1 min** / **3.1 min** / **3.1 min** | **141.2 min** / **81.3 min** | 15.4 ms / 34.7 ms |
 | **Cosine-Only Baseline (`w_rec=0.0`)** | 8.5 min / 44.9 min / 59.1 min | 187.2 min / 116.1 min | 14.3 ms / 32.7 ms |
 
-Enabling exponential recency decay reduces **mean Age of Information by 63.6%** (8.5 min → 3.1 min), **p95 AoI by 93.1%** (44.9 min → 3.1 min), and **mean top-5 evidence age by 24.6%**, while adding only **~1.1 ms** to median retrieval latency.
+Enabling exponential recency decay reduces **mean Age of Information by 63.6%** (8.5 min → 3.1 min), **p95 AoI by 93.1%** (44.9 min → 3.1 min), and **mean top-5 evidence age by 24.6%**, while adding only **~1.1 ms** to median retrieval latency. Note that this **63.6% reduction measures retrieved evidence age (freshness), not answer accuracy or RAGAS quality**, which is evaluated separately on the labelled question set.
 
 ### Reproduction Commands
 

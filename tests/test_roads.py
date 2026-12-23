@@ -48,3 +48,15 @@ def test_openmeteo_threshold_sources_documented():
     for key in ("heavy_rain_mm_per_15min", "flash_flood_mm_per_30min", "damaging_gust_kmh"):
         assert key in openmeteo.THRESHOLD_SOURCES
         assert openmeteo.THRESHOLD_SOURCES[key]["source"]
+
+
+def test_road_event_supported_in_producers_and_replay():
+    from pathlib import Path
+    from weather_rag.producers import TOPIC_BY_SOURCE, load_recordings, run_roads
+
+    assert "road_event" in TOPIC_BY_SOURCE
+    assert callable(run_roads)
+    sample = Path(__file__).resolve().parents[1] / "data" / "samples" / "roads_fdot_sample.jsonl"
+    events = load_recordings([sample])
+    assert len(events) > 0
+    assert all(ev.source in TOPIC_BY_SOURCE for ev in events)

@@ -26,6 +26,7 @@ from typing import Iterable, Iterator
 import requests
 
 from ..config import settings
+from ..partitioning import vtec_event_key
 from ..schema import WeatherEvent, parse_iso, to_iso, utcnow
 
 log = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ log = logging.getLogger(__name__)
 IEM_BASE_URL = "https://mtarchive.geol.iastate.edu"
 CAP_NS = "urn:oasis:names:tc:emergency:cap:1.2"
 _ALERT_RE = re.compile(r"<alert\b[^>]*>.*?</alert>", re.DOTALL)
+_ALERT_OID = re.compile(r"2\.49\.0\.1\.840\.0\.[^,\s]+")
 
 
 def _tag(name: str) -> str:
@@ -60,16 +62,17 @@ def _iso_or_none(s: str | None) -> str | None:
     return to_iso(parse_iso(s)) if s else None
 
 
-def _parse_references(raw: str | None) -> list[str]:
-    """Parse CAP v1.2 `<references>` ('sender,identifier,sent ...') -> list of identifiers."""
-    if not raw:
-        return []
+def _parse_references(raw: str | None, expired_entries: Iterable[str] | None = None) -> list[str]:
+    """Parse CAP v1.2 `<references>` plus `expiredReferences` parameter entries -> deduplicated ids."""
     refs: list[str] = []
-    for token in raw.split():
-        parts = token.split(",")
-        if len(parts) >= 2 and parts[1]:
-            refs.append(parts[1])
-    return refs
+    if raw:
+        for token in raw.split():
+            parts = token.split(",")
+            if len(parts) >= 2 and parts[1]:
+                refs.append(parts[1])
+    for entry in expired_entries or []:
+        refs.extend(f"urn:oid:{oid}" for oid in _ALERT_OID.findall(entry or ""))
+    return list(dict.fromkeys(refs))
 
 
 def _polygon_centroid(poly_text: str | None) -> tuple[float | None, float | None]:
@@ -176,6 +179,9 @@ def parse_cap_xml(xml_text: str, ingest_time: datetime | None = None) -> Weather
     # Use `sent` as `ingest_time` by default so historical replays preserve true inter-arrival spacing.
     ing_iso = to_iso(ingest_time) if ingest_time is not None else sent_iso
 
+    vtec = list(params.get("VTEC") or [])
+    refs = _parse_references(_text(root, "references"), params.get("expiredReferences"))
+
     attrs: dict = {
         "alert_id": alert_id,
         "event": event,
@@ -183,13 +189,12 @@ def parse_cap_xml(xml_text: str, ingest_time: datetime | None = None) -> Weather
         "urgency": urgency,
         "certainty": certainty,
         "message_type": _text(root, "msgType"),
-        "references": _parse_references(_text(root, "references")),
+        "references": refs,
         "area_desc": area_desc,
         "sender": sender_name,
-        "partition_key": event,
+        "vtec": vtec,
+        "vtec_key": vtec_event_key(vtec),
     }
-    if "VTEC" in params:
-        attrs["vtec"] = params["VTEC"]
     if "flashFloodDamageThreat" in params:
         attrs["flash_flood_damage_threat"] = params["flashFloodDamageThreat"][0]
     if "flashFloodDetection" in params:
