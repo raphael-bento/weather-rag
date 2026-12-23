@@ -3,6 +3,7 @@
 Backends
   anthropic   Claude (default claude-opus-5-5, effort "low" to keep query->answer latency
               small). Server-side refusal fallbacks are enabled (`fallbacks="default"`).
+  ollama      open model on this machine (default qwen3:8b), free.
   extractive  no LLM: a deterministic, templated digest of the top hits. Used when no
               Claude credentials are available, and as the no-LLM baseline in the report.
 
@@ -15,6 +16,8 @@ import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime
+
+import requests
 
 from .config import settings
 from .retriever import Hit
@@ -91,26 +94,47 @@ def extractive_answer(question: str, hits: list[Hit], now: datetime, place: str 
     return Answer(text=text, backend="extractive", model=None, generate_ms=0.0)
 
 
-def anthropic_answer(question: str, hits: list[Hit], now: datetime, place: str | None = None) -> Answer:
+class GenerationError(RuntimeError):
+    """The model did not return a complete answer."""
+
+
+def call_claude(message: str, model: str, effort: str) -> Answer:
     import anthropic
 
     client = anthropic.Anthropic()
+    # Claude Haiku has no server-side refusal fallback
+    extra = {} if "haiku" in model else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     t0 = time.perf_counter()
     response = client.beta.messages.create(
-        model=settings.llm_model,
-        max_tokens=4000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",                       # re-run on another model if a safety classifier declines
-        output_config={"effort": settings.llm_effort},
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": _user_message(question, hits, now, place)}],
-    )
+        model=model, max_tokens=4000, output_config={"effort": effort}, system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": message}], **extra)
     ms = (time.perf_counter() - t0) * 1000
-    if response.stop_reason == "refusal":
-        return extractive_answer(question, hits, now, place, note="the model declined; showing retrieved evidence")
     text = "".join(b.text for b in response.content if b.type == "text").strip()
+    if response.stop_reason != "end_turn" or not text:
+        raise GenerationError(f"{model} stopped with {response.stop_reason}")
     usage = {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens}
     return Answer(text=text, backend="anthropic", model=response.model, generate_ms=ms, usage=usage)
+
+
+def call_ollama(message: str, model: str, think: bool = False, seed: int | None = None,
+                num_ctx: int = 8192) -> Answer:
+    options = {"num_ctx": num_ctx, "num_predict": 4000 if think else 1000}
+    if seed is not None:
+        options["seed"] = seed
+    t0 = time.perf_counter()
+    r = requests.post(f"{settings.ollama_url}/api/chat", timeout=600, json={
+        "model": model, "stream": False, "think": think, "options": options, "keep_alive": "30m",
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": message}]})
+    ms = (time.perf_counter() - t0) * 1000
+    r.raise_for_status()
+    body = r.json()
+    text = body["message"]["content"].strip()
+    usage = {"input_tokens": body.get("prompt_eval_count", 0), "output_tokens": body.get("eval_count", 0)}
+    if body.get("done_reason") != "stop" or not text:
+        raise GenerationError(f"{model} stopped with {body.get('done_reason')}")
+    if usage["input_tokens"] + usage["output_tokens"] >= num_ctx:
+        raise GenerationError(f"{model}: the prompt does not fit in {num_ctx} tokens")
+    return Answer(text=text, backend="ollama", model=body["model"], generate_ms=ms, usage=usage)
 
 
 def generate(question: str, hits: list[Hit], now: datetime, place: str | None = None,
@@ -118,9 +142,18 @@ def generate(question: str, hits: list[Hit], now: datetime, place: str | None = 
     backend = backend or settings.llm_backend
     if backend == "extractive":
         return extractive_answer(question, hits, now, place)
+    message = _user_message(question, hits, now, place)
+    if backend == "ollama":
+        try:
+            return call_ollama(message, settings.ollama_model)
+        except (requests.RequestException, GenerationError) as e:
+            log.warning("Ollama unavailable (%s); falling back to extractive answer", e)
+            return extractive_answer(question, hits, now, place, note="LLM unavailable: Ollama")
     import anthropic
     try:
-        return anthropic_answer(question, hits, now, place)
+        return call_claude(message, settings.llm_model, settings.llm_effort)
+    except GenerationError as e:
+        note = str(e)
     except (anthropic.AuthenticationError, TypeError):  # TypeError: no credential source configured at all
         note = "no Claude credentials: run `ant auth login` or set ANTHROPIC_API_KEY"
     except anthropic.RateLimitError:
