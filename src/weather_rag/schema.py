@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-SOURCES = ("nws_alert", "openmeteo_nowcast")
+SOURCES = ("nws_alert", "openmeteo_nowcast", "road_event")
 
 
 def utcnow() -> datetime:
