@@ -1,0 +1,16 @@
+{
+  "fetched_at": "2026-12-23T18:35:20Z",
+  "window_start": "2026-12-16T18:35:20Z",
+  "pages": 29,
+  "pagination_finished": true,
+  "files": {
+    "nws_history_20261223T183520Z.jsonl.gz": {
+      "alerts": 13738,
+      "sha256": "2de3888ddd7be944fa4e5011386dbeff4f045fd6517471f3173f05f24b3703a1"
+    },
+    "nws_active_20261223T183520Z.jsonl.gz": {
+      "alerts": 943,
+      "sha256": "d15e1b78bef0472cb1aa39325a77a73c92948adf6550e03730b48b2220db755e"
+    }
+  }
+}
