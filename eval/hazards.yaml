@@ -4,7 +4,7 @@ hazards:
     official: Winter Storm, Winter Weather, Blizzard or Snow Squall
     plain:
       - Will the roads be icy and slippery if I drive?
-      - How much will I have to shovel, and will travel be difficult?
+      - How much will I have to shovel?
       - Should I stay off the roads because of ice and whiteout conditions?
   sea:
     events: [Small Craft Advisory, Gale Warning, Gale Watch, Storm Warning, Storm Watch, Hazardous Seas Warning, Hazardous Seas Watch, Brisk Wind Advisory, Heavy Freezing Spray Warning, Special Marine Warning]
@@ -45,9 +45,9 @@ hazards:
     events: [Cold Weather Advisory, Extreme Cold Warning, Extreme Cold Watch, Freeze Warning, Freeze Watch, Frost Advisory]
     official: Extreme Cold, Cold Weather, Freeze or Frost
     plain:
-      - Do I need to protect my plants and water pipes?
+      - Do I need to prepare for very low temperatures?
       - How low will the temperature drop, and is that dangerous?
-      - Could I get hypothermia if I stay outside?
+      - How should I get my family and home ready for the low temperatures?
   fog:
     events: [Dense Fog Advisory, Freezing Fog Advisory]
     official: Dense Fog or Freezing Fog

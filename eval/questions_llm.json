@@ -243,7 +243,7 @@
    "CAZ148"
   ],
   "time": "2026-12-22T18:30:00+00:00",
-  "question": "Could I get hypothermia if I stay outside?",
+  "question": "How should I get my family and home ready for the low temperatures?",
   "correct": [
    "urn:oid:2.49.0.1.840.0.82383d89f15c39df9cff59c7ac6a3cf6abb74ac7.001.1"
   ],
@@ -313,7 +313,7 @@
    "IDZ003"
   ],
   "time": "2026-12-21T06:30:00+00:00",
-  "question": "How much will I have to shovel, and will travel be difficult?",
+  "question": "How much will I have to shovel?",
   "correct": [
    "urn:oid:2.49.0.1.840.0.dcd12ba9e3796d85b461d5c466951b04bbc12bbd.005.1"
   ],
@@ -351,7 +351,7 @@
    "WYZ116"
   ],
   "time": "2026-12-22T18:30:00+00:00",
-  "question": "Do I need to protect my plants and water pipes?",
+  "question": "Do I need to prepare for very low temperatures?",
   "correct": [
    "urn:oid:2.49.0.1.840.0.1ccd1c9550d09f148f89aa2f57061e217649785d.002.2"
   ],
@@ -565,7 +565,7 @@
    "AZZ508"
   ],
   "time": "2026-12-21T12:30:00+00:00",
-  "question": "Could I get hypothermia if I stay outside?",
+  "question": "How should I get my family and home ready for the low temperatures?",
   "correct": [
    "urn:oid:2.49.0.1.840.0.272b5fae7fa2377e1cd4fc7e30fee6c1acee2703.002.1"
   ],
@@ -599,7 +599,7 @@
    "NVZ039"
   ],
   "time": "2026-12-18T18:30:00+00:00",
-  "question": "Do I need to protect my plants and water pipes?",
+  "question": "Do I need to prepare for very low temperatures?",
   "correct": [],
   "wrong": [
    "urn:oid:2.49.0.1.840.0.856780e2ba81e6a3b0a2da6e2010b03fb4a1c6be.001.1"

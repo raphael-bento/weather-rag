@@ -1070,7 +1070,7 @@
   "hazard": "winter",
   "time": "2026-12-20T18:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "IDZ011",
    "IDZ012",
@@ -1602,7 +1602,7 @@
   "hazard": "cold",
   "time": "2026-12-22T18:30:00+00:00",
   "official": "Are there any Extreme Cold, Cold Weather, Freeze or Frost alerts in effect?",
-  "plain": "Do I need to protect my plants and water pipes?",
+  "plain": "Do I need to prepare for very low temperatures?",
   "zones": [
    "NEZ002",
    "NEZ003",
@@ -1836,7 +1836,7 @@
   "hazard": "winter",
   "time": "2026-12-21T06:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "COC049",
    "COC057",
@@ -2149,7 +2149,7 @@
   "hazard": "cold",
   "time": "2026-12-21T06:30:00+00:00",
   "official": "What do the current Extreme Cold, Cold Weather, Freeze or Frost alerts say?",
-  "plain": "Could I get hypothermia if I stay outside?",
+  "plain": "How should I get my family and home ready for the low temperatures?",
   "zones": [
    "NVC033",
    "NVZ030",
@@ -2308,7 +2308,7 @@
   "hazard": "winter",
   "time": "2026-12-18T18:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "AKZ801",
    "AKZ802",
@@ -2726,7 +2726,7 @@
   "hazard": "winter",
   "time": "2026-12-21T18:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "COC037",
    "COC045",
@@ -3246,7 +3246,7 @@
   "hazard": "cold",
   "time": "2026-12-22T06:30:00+00:00",
   "official": "Are there any Extreme Cold, Cold Weather, Freeze or Frost alerts in effect?",
-  "plain": "Do I need to protect my plants and water pipes?",
+  "plain": "Do I need to prepare for very low temperatures?",
   "zones": [
    "CAZ300",
    "CAZ301",
@@ -3997,7 +3997,7 @@
   "hazard": "winter",
   "time": "2026-12-21T06:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "AZZ001",
    "AZZ002",
@@ -5346,7 +5346,7 @@
   "hazard": "winter",
   "time": "2026-12-22T18:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "OKC003",
    "OKC009",
@@ -5913,7 +5913,7 @@
   "hazard": "winter",
   "time": "2026-12-21T06:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "IDC005",
    "IDC011",
@@ -6131,7 +6131,7 @@
   "hazard": "cold",
   "time": "2026-12-22T18:30:00+00:00",
   "official": "What do the current Extreme Cold, Cold Weather, Freeze or Frost alerts say?",
-  "plain": "Could I get hypothermia if I stay outside?",
+  "plain": "How should I get my family and home ready for the low temperatures?",
   "zones": [
    "COZ058",
    "COZ059",
@@ -6494,7 +6494,7 @@
   "hazard": "winter",
   "time": "2026-12-20T00:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "CAC067",
    "CAC077",
@@ -6698,7 +6698,7 @@
   "hazard": "cold",
   "time": "2026-12-22T12:30:00+00:00",
   "official": "Are there any Extreme Cold, Cold Weather, Freeze or Frost alerts in effect?",
-  "plain": "Do I need to protect my plants and water pipes?",
+  "plain": "Do I need to prepare for very low temperatures?",
   "zones": [
    "CAZ043",
    "CAZ048",
@@ -7187,7 +7187,7 @@
   "hazard": "winter",
   "time": "2026-12-21T06:30:00+00:00",
   "official": "Which Winter Storm, Winter Weather, Blizzard or Snow Squall alerts are active?",
-  "plain": "How much will I have to shovel, and will travel be difficult?",
+  "plain": "How much will I have to shovel?",
   "zones": [
    "IDC017",
    "IDC021",
