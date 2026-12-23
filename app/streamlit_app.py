@@ -437,6 +437,41 @@ def assess_risk(hits: list) -> tuple[str, str]:
     return "Low Hazard Risk — No Severe Alerts Retrieved", "risk-low"
 
 
+def build_map_dataframe_from_qdrant(payloads: list[dict]) -> pd.DataFrame:
+    rows = []
+    seen_ids: set[str] = set()
+    for p in payloads:
+        eid = p.get("event_id")
+        if not eid or eid in seen_ids:
+            continue
+        loc = p.get("location")
+        if not loc or loc.get("lat") is None or loc.get("lon") is None:
+            continue
+        seen_ids.add(eid)
+        src = p.get("source") or "nws_alert"
+        if src == "road_event":
+            cat, radius = "Road", 9000
+        elif src == "openmeteo_nowcast":
+            cat, radius = "Nowcast", 12000
+        else:
+            cat = p.get("severity") or "Unknown"
+            radius = 22000 if cat in ("Extreme", "Severe") else 14000
+        rows.append(
+            {
+                "lat": float(loc["lat"]),
+                "lon": float(loc["lon"]),
+                "title": (p.get("title") or "")[:90],
+                "source": src,
+                "category": cat,
+                "area": p.get("area_desc") or "-",
+                "time": p.get("event_time") or "-",
+                "color": SEVERITY_COLORS_RGB.get(cat, SEVERITY_COLORS_RGB["Unknown"]),
+                "radius": radius,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def build_map_dataframe(events: list[WeatherEvent]) -> pd.DataFrame:
     rows = []
     for e in events:
@@ -740,7 +775,11 @@ def main() -> None:
 
         with map_col:
             st.markdown("#### Active Hazard & Road Closure Map")
-            map_df = build_map_dataframe(all_replay_events)
+            if mode == "Live Kafka + Qdrant" and live_qdrant:
+                live_pts = fetch_recent_qdrant_points(limit=500)
+                map_df = build_map_dataframe_from_qdrant(live_pts)
+            else:
+                map_df = build_map_dataframe(all_replay_events)
             render_map(map_df, lat, lon, radius_km=float(radius_km))
             st.caption("Color key: Crimson = Extreme/Severe NWS alert · Amber = Moderate · Blue = Minor · Teal = FDOT road closure · Slate = 15-min nowcast")
 

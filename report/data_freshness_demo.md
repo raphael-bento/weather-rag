@@ -45,6 +45,32 @@ To evaluate *answer freshness* (Project 2 requirement), we implement two complem
    - Runs location-scoped queries across all 16 watched cities and records the age of the newest evidence (`newest_age_s`) and mean evidence age (`mean_age_s`) cited in answers.
    - Directly compares recency-weighted retrieval (`w_rec = 0.3`, `half_life = 30 min`) against a cosine-only baseline (`w_rec = 0.0`) (`results/freshness_aoi.csv`, `results/freshness_aoi.json`).
 
+### Measured Freshness Results (Live Kafka + Qdrant, 2026-12-23, `seed=42`)
+
+Measured on Windows 11 (Python 3.13.9, CPU-only ONNX `BAAI/bge-small-en-v1.5`) with the live streaming indexer (`batch=32`) running against 1,644 indexed points (live NWS alerts, 16 Open-Meteo 15-min nowcasts, and 34 Florida DOT WZDx road events). All numbers are produced directly by `scripts/freshness_canary.py` and saved under `results/`.
+
+#### Canary Probe End-to-End Propagation (`results/freshness_canary.json`, `results/figures/freshness_canary.png`)
+
+Across 10 synthetic `TEST PROBE` Flash Flood Warnings injected into Kafka (`weather.alerts`) for Houston, TX (10/10 retrieved and surfaced in the answer):
+
+| Metric | Mean | Min | p50 | p95 | Max |
+|---|---|---|---|---|---|
+| Inject → Retrieved in Qdrant | **0.575 s** | 0.210 s | **0.615 s** | **0.787 s** | 0.811 s |
+| Inject → Mentioned in Answer (`extractive`) | **0.575 s** | 0.211 s | **0.615 s** | **0.787 s** | 0.811 s |
+
+End-to-end freshness stays **sub-second** (p95 < 0.8 s), tightly bounded by the Kafka consumer poll interval (`0.5 s`) plus CPU embedding (~50 ms for a single alert) and Qdrant upsert (~20 ms).
+
+#### Age of Information — Recency-Weighted vs. Cosine-Only (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
+
+Across 32 live location-scoped queries (2 query templates × 16 watched US cities, `k=5`, 32/32 returning hits):
+
+| Retrieval Configuration | Newest Evidence Age (Mean / p95 / Max) | Mean Top-5 Evidence Age (Mean / p50) | Retrieve Latency (p50 / p95) |
+|---|---|---|---|
+| **Recency-Weighted (`w_rec=0.3`, `h=30 min`)** | **3.1 min** / **3.1 min** / **3.1 min** | **141.2 min** / **81.3 min** | 15.4 ms / 34.7 ms |
+| **Cosine-Only Baseline (`w_rec=0.0`)** | 8.5 min / 44.9 min / 59.1 min | 187.2 min / 116.1 min | 14.3 ms / 32.7 ms |
+
+Enabling exponential recency decay reduces **mean Age of Information by 63.6%** (8.5 min → 3.1 min), **p95 AoI by 93.1%** (44.9 min → 3.1 min), and **mean top-5 evidence age by 24.6%**, while adding only **~1.1 ms** to median retrieval latency.
+
 ### Reproduction Commands
 
 ```powershell
