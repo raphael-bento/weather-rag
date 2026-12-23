@@ -1,0 +1,173 @@
+{
+  "created": "2026-12-17T16:53:00+00:00",
+  "hardware": {
+    "machine": "arm64",
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "cpu": "Apple M1 Pro",
+    "cores": "8",
+    "ram_gb": 16,
+    "python": "3.12.16",
+    "qdrant": "1.20.3",
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "partitions": 3,
+    "key_strategy": "entity"
+  },
+  "instances": 3,
+  "idle_exit_s": 10,
+  "summary": {
+    "entity": {
+      "total_drain_s_mean": 44.8,
+      "busiest_instance_share_mean": 0.402
+    },
+    "event_type": {
+      "total_drain_s_mean": 44.8,
+      "busiest_instance_share_mean": 0.706
+    }
+  },
+  "runs": [
+    {
+      "run": "exp4-entity-r0-1797526161",
+      "strategy": "entity",
+      "instances": 3,
+      "repeat": 0,
+      "messages_per_partition": {
+        "weather.alerts[0]": 243,
+        "weather.alerts[1]": 213,
+        "weather.alerts[2]": 236,
+        "weather.nowcast[0]": 3,
+        "weather.nowcast[1]": 6,
+        "weather.nowcast[2]": 7
+      },
+      "events_per_instance": [
+        307,
+        213,
+        188
+      ],
+      "drain_s_per_partition": {
+        "alerts_p0": 45.3,
+        "alerts_p1": 43.8,
+        "alerts_p2": 40.7,
+        "nowcast_p0": 6.6,
+        "nowcast_p1": 6.6,
+        "nowcast_p2": 6.6
+      },
+      "total_drain_s": 45.3,
+      "max_lag_per_partition": {
+        "alerts_p0": 243,
+        "alerts_p1": 213,
+        "alerts_p2": 236,
+        "nowcast_p0": 3,
+        "nowcast_p1": 6,
+        "nowcast_p2": 7
+      }
+    },
+    {
+      "run": "exp4-event_type-r0-1797526216",
+      "strategy": "event_type",
+      "instances": 3,
+      "repeat": 0,
+      "messages_per_partition": {
+        "weather.alerts[0]": 445,
+        "weather.alerts[1]": 183,
+        "weather.alerts[2]": 64,
+        "weather.nowcast[0]": 3,
+        "weather.nowcast[1]": 6,
+        "weather.nowcast[2]": 7
+      },
+      "events_per_instance": [
+        500,
+        128,
+        80
+      ],
+      "drain_s_per_partition": {
+        "alerts_p0": 43.3,
+        "alerts_p1": 46.9,
+        "alerts_p2": 11.7,
+        "nowcast_p0": 7.7,
+        "nowcast_p1": 7.7,
+        "nowcast_p2": 7.7
+      },
+      "total_drain_s": 46.9,
+      "max_lag_per_partition": {
+        "alerts_p0": 445,
+        "alerts_p1": 183,
+        "alerts_p2": 64,
+        "nowcast_p0": 3,
+        "nowcast_p1": 6,
+        "nowcast_p2": 7
+      }
+    },
+    {
+      "run": "exp4-entity-r1-1797526273",
+      "strategy": "entity",
+      "instances": 3,
+      "repeat": 1,
+      "messages_per_partition": {
+        "weather.alerts[0]": 218,
+        "weather.alerts[1]": 253,
+        "weather.alerts[2]": 221,
+        "weather.nowcast[0]": 3,
+        "weather.nowcast[1]": 6,
+        "weather.nowcast[2]": 7
+      },
+      "events_per_instance": [
+        262,
+        228,
+        218
+      ],
+      "drain_s_per_partition": {
+        "alerts_p0": 44.4,
+        "alerts_p1": 41.9,
+        "alerts_p2": 39.9,
+        "nowcast_p0": 8.5,
+        "nowcast_p1": 8.5,
+        "nowcast_p2": 8.5
+      },
+      "total_drain_s": 44.4,
+      "max_lag_per_partition": {
+        "alerts_p0": 218,
+        "alerts_p1": 253,
+        "alerts_p2": 221,
+        "nowcast_p0": 3,
+        "nowcast_p1": 6,
+        "nowcast_p2": 7
+      }
+    },
+    {
+      "run": "exp4-event_type-r1-1797526329",
+      "strategy": "event_type",
+      "instances": 3,
+      "repeat": 1,
+      "messages_per_partition": {
+        "weather.alerts[0]": 445,
+        "weather.alerts[1]": 183,
+        "weather.alerts[2]": 64,
+        "weather.nowcast[0]": 3,
+        "weather.nowcast[1]": 6,
+        "weather.nowcast[2]": 7
+      },
+      "events_per_instance": [
+        500,
+        192,
+        16
+      ],
+      "drain_s_per_partition": {
+        "alerts_p0": 39.1,
+        "alerts_p1": 42.7,
+        "alerts_p2": 11.7,
+        "nowcast_p0": 7.7,
+        "nowcast_p1": 7.7,
+        "nowcast_p2": 7.7
+      },
+      "total_drain_s": 42.7,
+      "max_lag_per_partition": {
+        "alerts_p0": 445,
+        "alerts_p1": 183,
+        "alerts_p2": 64,
+        "nowcast_p0": 3,
+        "nowcast_p1": 6,
+        "nowcast_p2": 7
+      }
+    }
+  ]
+}

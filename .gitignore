@@ -9,3 +9,6 @@ __pycache__/
 data/*
 !data/samples/
 !data/README.md
+
+# benchmark / fault-test process logs
+results/logs/

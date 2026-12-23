@@ -13,10 +13,11 @@ Loop (micro-batches):
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import time
 
-from confluent_kafka import KafkaError, Producer
+from confluent_kafka import KafkaError, KafkaException, Producer
 from qdrant_client import models
 
 from .chunking import chunk_event
@@ -43,6 +44,25 @@ def _seconds(a: str | None, b: str | None) -> float | None:
     return round((parse_iso(b) - parse_iso(a)).total_seconds(), 3)
 
 
+def _commit(consumer) -> bool:
+    """Synchronous commit that survives a lost group membership.
+
+    A commit fails when the consumer was out of its group for too long (machine asleep,
+    a batch slower than max.poll.interval.ms, broker restart). The batch is already in
+    Qdrant; its offsets are simply not committed, so after the rebalance the batch is
+    read again and re-written to the same point ids. Crashing here would lose nothing
+    either, but would stop the indexer for no reason.
+    """
+    try:
+        consumer.commit(asynchronous=False)
+        return True
+    except KafkaException as e:
+        if e.args[0].code() == KafkaError._NO_OFFSET:   # nothing new to commit
+            return True
+        log.warning("offset commit failed (%s): batch will be re-read after rebalance", e.args[0].str())
+        return False
+
+
 def run(batch_size: int = 64, group_id: str | None = None, from_beginning: bool = True,
         max_events: int | None = None, idle_exit_s: float | None = None) -> None:
     stop = False
@@ -58,6 +78,10 @@ def run(batch_size: int = 64, group_id: str | None = None, from_beginning: bool 
     consumer = make_consumer([settings.topic_alerts, settings.topic_nowcast], group_id, from_beginning)
     dlq = Producer({"bootstrap.servers": settings.kafka_bootstrap})
     metrics = MetricsLog("indexing")
+    # Fault injection for scripts/fault_tolerance.py: crash (like kill -9) right after the
+    # N-th batch is in Qdrant but before its offsets are committed. Unset in normal runs.
+    crash_after = int(os.environ.get("INDEXER_FAULT_AFTER_UPSERT_BATCH", "0"))
+    batches = 0
 
     total, window_n, window_t0 = 0, 0, time.monotonic()
     last_msg, last_prune = time.monotonic(), 0.0
@@ -88,7 +112,7 @@ def run(batch_size: int = 64, group_id: str | None = None, from_beginning: bool 
                                 headers={"error": str(e)[:500].encode(), "origin": m.topic().encode()})
             dlq.poll(0)
             if not events:
-                consumer.commit(asynchronous=False)
+                _commit(consumer)
                 continue
 
             # chunk + embed (one embedding call per micro-batch)
@@ -112,8 +136,12 @@ def run(batch_size: int = 64, group_id: str | None = None, from_beginning: bool 
             store.apply_supersession([ev for ev, _, _ in chunked])
             upsert_ms = (time.perf_counter() - t1) * 1000
             indexed_at = to_iso(utcnow())
+            batches += 1
+            if batches == crash_after:
+                log.error("fault injection: exiting after upsert of batch %d, before commit", batches)
+                os._exit(137)
 
-            consumer.commit(asynchronous=False)
+            _commit(consumer)
 
             for ev, produced_at, chunks in chunked:
                 metrics.write({

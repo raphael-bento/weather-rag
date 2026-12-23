@@ -43,7 +43,7 @@ def cmd_init(args) -> None:
 
 def cmd_produce_alerts(args) -> None:
     from .producers import run_alerts
-    run_alerts(once=args.once, record=not args.no_record)
+    run_alerts(once=args.once, record=not args.no_record, resend_active=args.resend_active)
 
 
 def cmd_produce_nowcast(args) -> None:
@@ -151,6 +151,9 @@ def main(argv: list[str] | None = None) -> None:
         p = sub.add_parser(name, help=h)
         p.add_argument("--once", action="store_true", help="single poll then exit")
         p.add_argument("--no-record", action="store_true", help="do not write data/recordings/*.jsonl")
+        if name == "produce-alerts":
+            p.add_argument("--resend-active", action="store_true",
+                           help="ignore data/state/nws_seen.json and publish every active alert again")
         p.set_defaults(func=fn)
 
     p = sub.add_parser("replay", help="replay recorded events into Kafka")
