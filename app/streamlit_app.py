@@ -17,6 +17,7 @@ import math
 import re
 import sys
 import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -28,9 +29,57 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from weather_rag.config import load_locations, settings
-from weather_rag.generator import Answer, extractive_answer, generate
-from weather_rag.retriever import SEVERITY, Hit
 from weather_rag.schema import WeatherEvent, parse_iso, to_iso, utcnow
+
+SEVERITY = {"Extreme": 1.0, "Severe": 0.75, "Moderate": 0.5, "Minor": 0.25, "Unknown": 0.1}
+
+
+@dataclass
+class DemoHit:
+    text: str
+    title: str
+    source: str
+    event_id: str
+    event_time: str
+    valid_until: str | None
+    age_s: float
+    cosine: float
+    recency: float
+    severity: float
+    score: float
+    payload: dict
+
+
+@dataclass
+class DemoAnswer:
+    text: str
+    backend: str
+    model: str | None
+    generate_ms: float
+
+
+def _extractive_fallback(hits: list, now: datetime, place: str | None) -> DemoAnswer:
+    if not hits:
+        text = f"As of {now:%H:%M} UTC, no active NWS alert, nowcast, or road event matches {place or 'this query'}."
+    else:
+        newest = max(hits, key=lambda h: h.event_time)
+        newest_hhmm = parse_iso(newest.event_time).strftime("%H:%M")
+        bullets = []
+        for i, h in enumerate(hits[:5], 1):
+            hhmm = parse_iso(h.event_time).strftime("%H:%M")
+            body = " ".join(h.text.split("\n", 1)[-1].split())
+            snippet = body if len(body) <= 220 else body[:220].rsplit(" ", 1)[0] + " ..."
+            bullets.append(f"[{i}] {h.title} (issued {hhmm} UTC): {snippet}")
+        text = f"As of {newest_hhmm} UTC, the most relevant live updates are:\n" + "\n".join(bullets)
+    return DemoAnswer(text=text, backend="extractive", model=None, generate_ms=0.0)
+
+
+def _generate_answer(question: str, hits: list, now: datetime, place: str | None, backend: str):
+    try:
+        from weather_rag.generator import generate
+        return generate(question, hits, now, place=place, backend=backend)
+    except ModuleNotFoundError:
+        return _extractive_fallback(hits, now, place)
 
 SAMPLES_DIR = ROOT / "data" / "samples"
 STORMS_DIR = ROOT / "data" / "storms"
@@ -105,11 +154,11 @@ def _retime_events(events: list[WeatherEvent], now: datetime) -> list[WeatherEve
 def offline_retrieve(question: str, events: list[WeatherEvent], now: datetime,
                      lat: float | None, lon: float | None, place_name: str | None,
                      k: int, half_life_min: float, w_sem: float, w_rec: float,
-                     w_sev: float, radius_km: float = 80.0) -> list[Hit]:
+                     w_sev: float, radius_km: float = 80.0) -> list[DemoHit]:
     """Lightweight offline retriever mirroring `retriever.py` for zero-dependency demo reliability."""
     q_tokens = _tokenize(question)
     place_tokens = _tokenize(place_name or "")
-    hits: list[Hit] = []
+    hits: list[DemoHit] = []
 
     for ev in events:
         if lat is not None and lon is not None:
@@ -152,7 +201,7 @@ def offline_retrieve(question: str, events: list[WeatherEvent], now: datetime,
             "area_desc": ev.attrs.get("area_desc") or ev.attrs.get("location_name"),
             "hazard_flags": ev.attrs.get("hazard_flags") or [],
         }
-        hits.append(Hit(
+        hits.append(DemoHit(
             text=payload["text"],
             title=ev.title,
             source=ev.source,
@@ -265,7 +314,7 @@ def main() -> None:
                 )
             retrieve_ms = (time.perf_counter() - t0) * 1000
 
-            ans: Answer = generate(question, hits, now, place=place_name, backend=backend)
+            ans = _generate_answer(question, hits, now, place=place_name, backend=backend)
 
             c1, c2, c3, c4 = st.columns(4)
             c1.metric("Retrieve latency", f"{retrieve_ms:.1f} ms")
