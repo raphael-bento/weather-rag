@@ -100,9 +100,26 @@ def test_rerank_prefers_recent_when_similarity_ties():
     now = utcnow()
     t = int(now.timestamp())
     pts = [_scored("old", t - 3 * 3600, 0.8), _scored("new", t - 60, 0.8)]
-    hits = rerank(pts, now, RetrievalParams(k=2))
+    hits = rerank(pts, now, RetrievalParams(k=2, w_sem=0.6, w_rec=0.3, w_sev=0.1))
     assert [h.event_id for h in hits] == ["new", "old"]
     assert hits[0].recency > 0.95 and hits[1].recency < 0.02
+
+
+def test_default_ranking_of_alerts_ignores_age_and_severity():
+    now = utcnow()
+    t = int(now.timestamp())
+    pts = [_scored("new", t - 60, 0.7, severity="Extreme"), _scored("old", t - 6 * 3600, 0.8, severity="Minor")]
+    assert [h.event_id for h in rerank(pts, now, RetrievalParams(k=2))] == ["old", "new"]
+
+
+def test_nowcasts_keep_their_recency_weight():
+    now = utcnow()
+    t = int(now.timestamp())
+    pts = [_scored("n1", t - 3600, 0.75, source="openmeteo_nowcast", area="A"),
+           _scored("n2", t - 60, 0.7, source="openmeteo_nowcast", area="B")]
+    hits = rerank(pts, now, RetrievalParams(k=2))
+    assert [h.event_id for h in hits] == ["n2", "n1"]
+    assert hits[1].score == pytest.approx(0.6 * 0.75 + 0.3 * 0.25 + 0.1 * 0.1, abs=1e-3)
 
 
 def test_rerank_keeps_only_latest_nowcast_per_location():

@@ -57,7 +57,7 @@ def test_current_setting_equals_the_real_reranker():
             "text": "", "title": "", "source": "nws_alert", "event_id": str(i), "event_time": "", "event_time_ts": now - a, "severity": s}))
         cos.append(c), age.append(a / 60), sev.append({"Severe": 0.75, "Moderate": 0.5, "Minor": 0.25}[s])
     ours = se.rank_alerts(se.apply_recency(cos, sev, age, se.CURRENT), [str(i) for i in range(30)])
-    assert ours == [h.event_id for h in rerank(points, T0, RetrievalParams(k=30))]
+    assert ours == [h.event_id for h in rerank(points, T0, RetrievalParams(k=30, w_sem=0.6, w_rec=0.3, w_sev=0.1))]
 
 
 def test_methods_equal_qdrant():
