@@ -59,9 +59,9 @@ class Settings:
     embed_model: str = _env("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
     top_k: int = int(_env("RETRIEVAL_TOP_K", "8"))
     recency_half_life_min: float = float(_env("RECENCY_HALF_LIFE_MIN", "30"))
-    w_semantic: float = float(_env("W_SEMANTIC", "0.6"))
-    w_recency: float = float(_env("W_RECENCY", "0.3"))
-    w_severity: float = float(_env("W_SEVERITY", "0.1"))
+    w_semantic: float = float(_env("W_SEMANTIC", "1.0"))
+    w_recency: float = float(_env("W_RECENCY", "0"))
+    w_severity: float = float(_env("W_SEVERITY", "0"))
 
     # Generation
     llm_backend: str = _env("LLM_BACKEND", "anthropic")

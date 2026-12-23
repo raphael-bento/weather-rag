@@ -14,7 +14,9 @@ Two stages:
          score = w_sem * cosine + w_rec * 2^(-age / half_life) + w_sev * severity
 
      so "heavily weighted by recency" (project brief) is a parameter we can
-     ablate in the report, not a hidden property of the vector DB.
+     ablate in the report, not a hidden property of the vector DB. In our test
+     recency and severity did not help for alerts once ended alerts were filtered
+     out, so their default weights are 0; nowcasts use `nowcast_weights`.
 Older nowcasts of a location are dropped when a newer one is retrieved: two
 forecasts for the same place and time would contradict each other.
 """
@@ -60,6 +62,7 @@ class RetrievalParams:
     w_sem: float = settings.w_semantic
     w_rec: float = settings.w_recency
     w_sev: float = settings.w_severity
+    nowcast_weights: tuple[float, float, float] = (0.6, 0.3, 0.1)   # semantic, recency, severity
     oversample: int = 5
     clock_skew_s: int = 60
     max_chunks_per_event: int = 2
@@ -104,11 +107,13 @@ def rerank(points: list[models.ScoredPoint], now: datetime, prm: RetrievalParams
         age_s = max(0.0, now.timestamp() - p["event_time_ts"])
         recency = math.pow(2.0, -(age_s / 60.0) / prm.half_life_min)
         sev = _severity(p)
+        w_sem, w_rec, w_sev = (prm.nowcast_weights if p["source"] == "openmeteo_nowcast"
+                               else (prm.w_sem, prm.w_rec, prm.w_sev))
         hits.append(Hit(
             text=p["text"], title=p["title"], source=p["source"], event_id=p["event_id"],
             event_time=p["event_time"], valid_until=p.get("valid_until"), age_s=age_s,
             cosine=pt.score, recency=recency, severity=sev,
-            score=prm.w_sem * pt.score + prm.w_rec * recency + prm.w_sev * sev, payload=p))
+            score=w_sem * pt.score + w_rec * recency + w_sev * sev, payload=p))
     hits.sort(key=lambda h: h.score, reverse=True)
 
     # keep only the newest nowcast per location, and at most N chunks per event
