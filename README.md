@@ -35,7 +35,7 @@ seconds or minutes old.
 | Embeddings | `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU) | no GPU, no torch; 384-d |
 | Location | user point → NWS zones (`/points`) matched against alert `geocode.UGC`; geo radius for events with coordinates | ~95% of NWS alerts have no polygon, only zone codes |
 | Temporal awareness | hard time filter + `score = 0.6·cos + 0.3·2^(-age/30 min) + 0.1·severity` | recency weight is an explicit, ablatable parameter |
-| Alert lifecycle | NWS `Update`/`Cancel` mark the versions they reference as `superseded` | outdated warnings are never retrieved |
+| Alert lifecycle | NWS `Update`/`Cancel` mark the versions they replace (`references` and `expiredReferences`) with the replacement time; `Past` notices are never shown | outdated warnings are not retrieved |
 | Generation | Claude (`claude-opus-5-5`, effort `low`), or a deterministic extractive digest | works without an API key; extractive = no-LLM baseline |
 | Delivery semantics | commit after upsert + deterministic point ids (uuid5 of event id + chunk) | at-least-once delivery, exactly-once effect in the index |
 

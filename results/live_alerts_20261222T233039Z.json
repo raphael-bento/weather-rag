@@ -1,0 +1,40 @@
+{
+  "stamp": "20261222T233039Z",
+  "order": "sent",
+  "alerts": 11979,
+  "official": 963,
+  "raw": {
+    "kept": 950,
+    "not_official": 1,
+    "missed": 14
+  },
+  "compared": {
+    "kept": 947,
+    "official": 947,
+    "not_official": 0,
+    "missed": 0,
+    "not_official_pct": 0.0,
+    "missed_pct": 0.0,
+    "not_official_ids": [],
+    "missed_ids": []
+  },
+  "different_from_reference_now": 0,
+  "past_times": {
+    "2026-12-21T12:00:00+00:00": {
+      "live": 817,
+      "different_from_reference": 0
+    },
+    "2026-12-20T12:00:00+00:00": {
+      "live": 639,
+      "different_from_reference": 0
+    },
+    "2026-12-19T12:00:00+00:00": {
+      "live": 607,
+      "different_from_reference": 0
+    },
+    "2026-12-18T12:00:00+00:00": {
+      "live": 466,
+      "different_from_reference": 0
+    }
+  }
+}
