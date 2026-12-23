@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-23T20:47:13+00:00",
+  "commit_before": "b19022a98764e2e8e1a62d23c991ff7d737e45b0",
+  "sha256": {
+    "eval/hazards.yaml": "4d4b2bf500902f62612e3aace579bc1dac05a169a82cce55d762c876c069da00",
+    "eval/questions_search.json": "1900824b01e7b7444904394f13a5822e236d2fb2421f4a06560996232d888f57",
+    "eval/questions_llm.json": "704fe2105200840a40bd4f785c4ef56a7a15eca4cdfc6b9bba638e29279001b2",
+    "scripts/search_eval.py": "d5a7d2451ecd7567481e73fd156ffa374aa92b569e5947fef17ab8a8531020dc",
+    "scripts/run_search_experiments.py": "5de2f907e028e70fb16e0a3f868aa54ea9730ce923bc297630e49d88da475049",
+    "scripts/build_questions.py": "ac24e91813d75878ee5c550f3574c691b7704c1b261d6dc8fdafc43408763caf",
+    "src/weather_rag/chunking.py": "829c24ae7f374d042e172be3e74cc7f537800934971d1ae351a7d48547632b5a",
+    "src/weather_rag/embeddings.py": "3cce1cfb9619dc88b3beead140ce6ace5c495f4f0f86d969163a20c72b8eeaad",
+    "src/weather_rag/sources/nws.py": "4ccee4a77cbce1f53c5f4d539def28df99a7ffbc855a32a0d28dc20c0eea53fe",
+    "src/weather_rag/retriever.py": "2879cb3dbec41faa0cc97797db775b0d562418974ac18766a9ff15ec990cc4a9",
+    "data/samples/nws_snapshots/nws_history_20261222T233039Z.jsonl.gz": "5a818545158d17c848685613e8948b31574605ac78548b4dcc6df7cb050f0bff"
+  }
+}
