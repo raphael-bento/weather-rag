@@ -20,11 +20,38 @@ from ..schema import WeatherEvent, parse_iso, to_iso
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 STEPS = 8  # 8 x 15 min = next 2 hours
 
-# Rule-of-thumb thresholds (NWS/AMS usage): heavy rain >= 7.6 mm/h; short-duration
-# totals above ~25 mm/h are commonly associated with flash-flood potential in urban areas.
+# Officially sourced meteorological hazard thresholds (Issue 5):
+# - Heavy rain: >= 0.30 in/h (7.6 mm/h => 1.9 mm per 15-min step).
+#   Source: NOAA/OFCM Federal Meteorological Handbook No. 1 (FMH-1), Table 8-2
+#   ("Intensity of Rain Based on Rate of Fall"), and AMS Glossary of Meteorology ("Rain").
+# - Flash-flood rainfall proxy: >= 12.5 mm in 30 min (25 mm/h ~= 1.0 in/h).
+#   Source: NOAA/NWS Weather Prediction Center Flash Flood Guidance (FFG) & NOAA Atlas 14;
+#   typical 1-hour urban FFG in US metro areas starts around 1.0-1.5 in/h (25-38 mm/h).
+#   True FFG varies by basin and soil moisture, so this is a conservative uniform screening
+#   threshold used alongside official NWS Flash Flood Warnings.
+# - Damaging wind gusts: >= 50 kt / 58 mph / 93 km/h.
+#   Source: NOAA/NWS Instruction 10-511 (Severe Thunderstorm Warning wind criterion).
 HEAVY_RAIN_MM_PER_15MIN = 7.6 / 4
 FLASH_FLOOD_MM_PER_30MIN = 12.5
-DAMAGING_GUST_KMH = 93  # 58 mph: NWS severe-thunderstorm wind criterion
+DAMAGING_GUST_KMH = 93
+
+THRESHOLD_SOURCES = {
+    "heavy_rain_mm_per_15min": {
+        "value": HEAVY_RAIN_MM_PER_15MIN,
+        "hourly_equivalent": "7.6 mm/h (0.30 in/h)",
+        "source": "NOAA/OFCM Federal Meteorological Handbook No. 1 (FMH-1), Table 8-2; AMS Glossary of Meteorology",
+    },
+    "flash_flood_mm_per_30min": {
+        "value": FLASH_FLOOD_MM_PER_30MIN,
+        "hourly_equivalent": "25.0 mm/h (~1.0 in/h)",
+        "source": "NOAA/NWS WPC Flash Flood Guidance (FFG) urban screening range (1.0-1.5 in/h); NOAA Atlas 14",
+    },
+    "damaging_gust_kmh": {
+        "value": DAMAGING_GUST_KMH,
+        "imperial_equivalent": "58 mph (50 kt)",
+        "source": "NOAA/NWS Directive 10-511 (Severe Thunderstorm Warning wind criterion)",
+    },
+}
 
 WMO = {
     0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "freezing fog",

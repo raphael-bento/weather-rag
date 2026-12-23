@@ -26,10 +26,14 @@ from . import geo
 from .config import load_locations, settings
 from .kafka_io import EventProducer
 from .schema import WeatherEvent, parse_iso, to_iso, utcnow
-from .sources import nws, openmeteo
+from .sources import nws, openmeteo, roads
 
 log = logging.getLogger(__name__)
-TOPIC_BY_SOURCE = {"nws_alert": settings.topic_alerts, "openmeteo_nowcast": settings.topic_nowcast}
+TOPIC_BY_SOURCE = {
+    "nws_alert": settings.topic_alerts,
+    "openmeteo_nowcast": settings.topic_nowcast,
+    "road_event": settings.topic_alerts,
+}
 
 _stop = False
 
@@ -209,6 +213,36 @@ def run_nowcast(once: bool = False, record: bool = True) -> None:
             if once:
                 break
             _sleep(settings.nowcast_poll_seconds)
+    finally:
+        producer.flush()
+        rec.close()
+
+
+def run_roads(once: bool = False, record: bool = True, url: str = roads.FDOT_WZDX_URL,
+              poll_seconds: float | None = None) -> None:
+    """Poll a keyless WZDx road-closures feed and publish `road_event` messages to Kafka."""
+    _install_sigint()
+    client = roads.WZDxRoadsClient(url=url)
+    producer, rec = EventProducer(), Recorder("roads_wzdx", record)
+    seen: set[str] = set()
+    interval = poll_seconds if poll_seconds is not None else settings.nowcast_poll_seconds
+    try:
+        while not _stop:
+            try:
+                features, fetched = client.fetch()
+                n = 0
+                for ev in roads.new_events(features, fetched, seen):
+                    producer.send(TOPIC_BY_SOURCE["road_event"], ev)
+                    rec.write(ev)
+                    n += 1
+                producer.flush()
+                log.info("Roads WZDx: %d features in feed, %d new road events published (total seen %d)",
+                         len(features), n, len(seen))
+            except (requests.RequestException, KeyError, ValueError) as e:
+                log.warning("Roads poll failed: %s (retrying next cycle)", e)
+            if once:
+                break
+            _sleep(interval)
     finally:
         producer.flush()
         rec.close()

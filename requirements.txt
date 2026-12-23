@@ -7,3 +7,7 @@ requests==2.34.2            # NWS + Open-Meteo HTTP polling
 python-dotenv==1.2.4        # loads .env
 pyyaml==6.0.4               # config/locations.yaml
 pytest==9.2.0               # unit tests
+streamlit==1.55.0           # defense demo UI (app/streamlit_app.py)
+pandas==2.3.3               # tabular data handling in demo UI and plots
+pydeck==0.9.1               # interactive hazard and road-closure map in demo UI
+matplotlib==3.10.7          # benchmark and freshness figures (scripts/plot_freshness.py)

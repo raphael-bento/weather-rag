@@ -1,0 +1,33 @@
+{
+  "mode": "canary",
+  "synthetic": true,
+  "timestamp_utc": "2026-12-23T19:48:23.417Z",
+  "seed": 42,
+  "place": "Houston, TX",
+  "backend": "extractive",
+  "probes": 10,
+  "success_retrieval": 10,
+  "success_answer": 10,
+  "inject_to_retrieved_s": {
+    "n": 10,
+    "mean": 0.575,
+    "min": 0.21,
+    "p50": 0.615,
+    "p95": 0.787,
+    "p99": 0.806,
+    "max": 0.811
+  },
+  "inject_to_answer_s": {
+    "n": 10,
+    "mean": 0.575,
+    "min": 0.211,
+    "p50": 0.615,
+    "p95": 0.787,
+    "p99": 0.806,
+    "max": 0.811
+  },
+  "hardware": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.9"
+  }
+}
