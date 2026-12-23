@@ -68,20 +68,66 @@ class Recorder:
             self._f.close()
 
 
-def run_alerts(once: bool = False, record: bool = True) -> None:
+class SeenAlerts:
+    """Alert versions already published, kept on disk across producer restarts (issue 3).
+
+    Without it, a restarted producer re-published every active alert (several
+    hundred) as if it were new: harmless for the index (same Qdrant ids) but
+    those old alerts inflated the end-to-end latency metrics.
+
+    The file only ever holds ids still present in the feed, so it stays small.
+    It is written only after Kafka has acknowledged every message of the poll:
+    if delivery fails, the alerts are not marked as seen and are re-sent on the
+    next start (at-least-once is preserved).
+    """
+
+    def __init__(self, path: Path | None = None, enabled: bool = True):
+        self.path = path or settings.data_dir / "state" / "nws_seen.json"
+        self.ids: set[str] = self._load() if enabled else set()
+
+    def _load(self) -> set[str]:
+        try:
+            ids = set(json.loads(self.path.read_text(encoding="utf-8")))
+        except FileNotFoundError:
+            return set()
+        except (ValueError, TypeError) as e:
+            log.warning("ignoring unreadable %s (%s): all active alerts will be re-sent", self.path, e)
+            return set()
+        log.info("resuming with %d alert versions already published (%s)", len(ids), self.path)
+        return ids
+
+    def save(self, active_ids: set[str] | None = None) -> None:
+        """Persist; with `active_ids` (a full, non-empty feed) forget versions no longer in it."""
+        if active_ids:
+            self.ids &= active_ids
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(sorted(self.ids)), encoding="utf-8")
+        tmp.replace(self.path)        # atomic: a crash never leaves a half-written file
+
+
+def run_alerts(once: bool = False, record: bool = True, resend_active: bool = False) -> None:
     _install_sigint()
     client, producer, rec = nws.NWSAlertsClient(), EventProducer(), Recorder("nws_alerts", record)
-    seen: set[str] = set()
+    state = SeenAlerts(enabled=not resend_active)
+    seen = state.ids
     try:
         while not _stop:
             try:
                 features, fetched = client.fetch()
-                n = 0
+                n, sent_ids = 0, []
+                failed_before = producer.failed
                 for ev in nws.new_events(features, fetched, seen):
                     producer.send(settings.topic_alerts, ev)
                     rec.write(ev)
+                    sent_ids.append(ev.attrs["alert_id"])
                     n += 1
-                producer.flush()
+                if producer.flush() == 0 and producer.failed == failed_before:
+                    active = {f.get("properties", {}).get("id") for f in features} - {None}
+                    state.save(active)   # empty feed (HTTP 304, not modified): keep everything
+                else:
+                    seen.difference_update(sent_ids)   # retry them on the next poll
+                    log.warning("%d messages not acknowledged by Kafka: they will be re-sent", len(sent_ids))
                 log.info("NWS: %d active alerts in feed, %d new versions published (total seen %d)",
                          len(features), n, len(seen))
             except requests.RequestException as e:
@@ -168,12 +214,35 @@ def load_recordings(paths: list[Path]) -> list[WeatherEvent]:
     return events
 
 
-def _shift(ev: WeatherEvent, delta: timedelta, id_suffix: str) -> WeatherEvent:
+def prepare_for_replay(ev: WeatherEvent, sent_at: datetime, retime: bool = True,
+                       id_suffix: str = "") -> WeatherEvent:
+    """Make a recorded event look as if our producer had just fetched it at `sent_at`.
+
+    retime     Every timestamp moves by the same amount as this event's own ingest
+               time (issue 1). The source delay (event -> fetch) and the validity
+               period are kept, and no event is ever dated in the future, whatever
+               the replay speed. (Shifting all events by one global offset, as
+               before, pushed later events into the future at speed > 1: the
+               retriever dropped them and latencies came out negative.)
+    id_suffix  Turns the replay into a separate run (issue 4): the suffix goes on
+               every id that links alert versions (event_id, alert_id, references,
+               VTEC key), so supersession never crosses runs.
+    """
+    delta = sent_at - parse_iso(ev.ingest_time) if retime else timedelta(0)
+
     def sh(s: str | None) -> str | None:
         return to_iso(parse_iso(s) + delta) if s else None
     ev.event_time, ev.valid_from, ev.valid_until = sh(ev.event_time), sh(ev.valid_from), sh(ev.valid_until)
+    ev.ingest_time = to_iso(sent_at)
     if id_suffix:
         ev.event_id += id_suffix
+        a = ev.attrs
+        if a.get("alert_id"):
+            a["alert_id"] += id_suffix
+        if a.get("references"):
+            a["references"] = [r + id_suffix for r in a["references"] if r]
+        if a.get("vtec_key"):
+            a["vtec_key"] += id_suffix
     return ev
 
 
@@ -182,8 +251,9 @@ def replay(paths: list[Path], speed: float = 1.0, retime: bool = True, id_suffix
     """Publish recorded events.
 
     speed   1.0 = original inter-arrival times, 10 = ten times faster, 0 = as fast as possible.
-    retime  shift every timestamp so the first event looks like it happened now
+    retime  shift each event's timestamps so it looks fetched at the moment it is sent
             (otherwise recency-weighted retrieval would treat replayed data as old).
+    id_suffix  index the data again as a separate run (see prepare_for_replay).
     key_strategy  Kafka key, "entity" (default) or "event_type" (experiment 4).
     """
     _install_sigint()
@@ -192,8 +262,6 @@ def replay(paths: list[Path], speed: float = 1.0, retime: bool = True, id_suffix
         raise SystemExit("no events in recordings")
     producer = EventProducer(key_strategy=key_strategy)
     t0_rec = parse_iso(events[0].ingest_time)
-    t0_wall = utcnow()
-    delta = (t0_wall - t0_rec) if retime else timedelta(0)
     start = time.perf_counter()
     for ev in events:
         if _stop:
@@ -203,8 +271,7 @@ def replay(paths: list[Path], speed: float = 1.0, retime: bool = True, id_suffix
             wait = due - (time.perf_counter() - start)
             if wait > 0:
                 _sleep(wait)
-        ev = _shift(ev, delta, id_suffix)
-        ev.ingest_time = to_iso(utcnow())
+        ev = prepare_for_replay(ev, utcnow(), retime, id_suffix)
         producer.send(TOPIC_BY_SOURCE[ev.source], ev)
     producer.flush()
     elapsed = time.perf_counter() - start

@@ -44,6 +44,10 @@ class Settings:
     # Kafka message key: "entity" (one key per alert chain / location) or "event_type"
     # (legacy, hot partition; only for experiment 4). See partitioning.py.
     partition_key_strategy: str = _env("PARTITION_KEY", "entity")
+    # How long the group waits for a silent indexer before giving its partitions to
+    # another member. librdkafka's default (45 s) is also how long a restarted indexer
+    # waits after a crash before it gets any partition (see scripts/fault_tolerance.py).
+    consumer_session_timeout_ms: int = int(_env("KAFKA_SESSION_TIMEOUT_MS", "10000"))
 
     # Sources
     nws_user_agent: str = _env("NWS_USER_AGENT", "dsp-weather-rag/0.1 (M2 DS student project)")

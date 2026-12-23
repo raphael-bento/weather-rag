@@ -101,6 +101,8 @@ def make_consumer(topics: list[str], group_id: str | None = None, from_beginning
         "enable.auto.commit": False,
         "auto.offset.reset": "earliest" if from_beginning else "latest",
         "max.poll.interval.ms": 300_000,
+        "session.timeout.ms": settings.consumer_session_timeout_ms,
+        "heartbeat.interval.ms": max(1000, settings.consumer_session_timeout_ms // 4),
     })
     c.subscribe(topics)
     return c
