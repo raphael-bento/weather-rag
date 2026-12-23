@@ -122,6 +122,27 @@ An offline sample (708 events recorded on 2026-12-07) is included in `data/sampl
 .venv\Scripts\python -m weather_rag replay data\samples\*.jsonl --speed 0
 ```
 
+### Kafka partition keys
+
+Every message is keyed by the real-world entity it describes, so all its versions land in
+one partition and are consumed in order (Kafka only orders messages inside a partition):
+
+- NWS alert: its VTEC event (`office.phenomenon.significance.ETN`), which NWS keeps
+  identical across the Alert, Updates and Cancel of one hazard. Alerts without VTEC
+  inherit the key of the version they reference.
+- Nowcast: the location id.
+
+The producer uses Kafka's murmur2 partitioner (`partitioner=murmur2_random`), the same
+mapping as the Java client, so `weather_rag.partitioning.partition_for()` predicts where a
+key lands. The previous key, the event type, put 64% of the sample in one partition
+(385 Small Craft Advisories share one key); it is kept as `--partition-key event_type` for
+experiment 4:
+
+```powershell
+.venv\Scripts\python scripts\exp4_partition_balance.py data\samples\nws_alerts_sample.jsonl   # offline, no Kafka
+.venv\Scripts\python -m weather_rag replay data\samples\*.jsonl --speed 0 --partition-key event_type
+```
+
 ### Tests
 
 ```powershell

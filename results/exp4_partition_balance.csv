@@ -1,0 +1,7 @@
+strategy,partitions,messages,distinct_keys,per_partition,max_share,imbalance_max_over_mean
+entity,3,692,687,224 271 197,0.392,1.175
+event_type,3,692,30,445 183 64,0.643,1.929
+entity,6,692,687,102 124 88 122 147 109,0.212,1.275
+event_type,6,692,30,408 160 33 37 23 31,0.59,3.538
+entity,12,692,687,45 57 40 62 82 60 57 67 48 60 65 49,0.118,1.422
+event_type,12,692,30,3 16 4 0 11 21 405 144 29 37 12 10,0.585,7.023
