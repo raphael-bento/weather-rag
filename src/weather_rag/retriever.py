@@ -4,8 +4,10 @@ Two stages:
   1. Hard filters in Qdrant (cheap, index-backed):
        * location: the user's NWS zones (forecast zone, county, fire zone) OR,
          for events that carry coordinates, a geo radius around the user
-       * time: still valid (valid_until >= now) OR recent (event_time >= now - window)
-       * not superseded by a newer alert version
+       * time: still valid (valid_until >= now) OR, for nowcasts only, recent
+         (event_time >= now - window)
+       * not replaced by a newer alert version at `now`
+       * not an "ended" notice (urgency Past): it replaces alerts but is not a hazard
      then the top `k * oversample` candidates by cosine similarity.
   2. Re-ranking in Python with an explicit, tunable score
 
@@ -52,25 +54,30 @@ class Hit:
 @dataclass
 class RetrievalParams:
     k: int = settings.top_k
-    window_min: float = 60.0          # nowcasts / expired alerts older than this are ignored
+    window_min: float = 60.0          # expired nowcasts older than this are ignored
     radius_km: float = 40.0           # geo match for events that have coordinates
     half_life_min: float = settings.recency_half_life_min
     w_sem: float = settings.w_semantic
     w_rec: float = settings.w_recency
     w_sev: float = settings.w_severity
     oversample: int = 5
+    clock_skew_s: int = 60
     max_chunks_per_event: int = 2
 
 
 def build_filter(now: datetime, window_min: float, zones: list[str] | None,
-                 lat: float | None, lon: float | None, radius_km: float) -> models.Filter:
+                 lat: float | None, lon: float | None, radius_km: float,
+                 clock_skew_s: int = 60) -> models.Filter:
     now_ts = int(now.timestamp())
+    latest = now_ts + clock_skew_s
     must: list = [models.Filter(should=[
         models.FieldCondition(key="valid_until_ts", range=models.Range(gte=now_ts)),
-        models.FieldCondition(key="event_time_ts", range=models.Range(gte=now_ts - int(window_min * 60))),
+        models.Filter(must=[
+            models.FieldCondition(key="source", match=models.MatchValue(value="openmeteo_nowcast")),
+            models.FieldCondition(key="event_time_ts", range=models.Range(gte=now_ts - int(window_min * 60)))]),
     ])]
     # ignore events "from the future" (clock skew guard; also makes `now` overrides meaningful)
-    must.append(models.FieldCondition(key="event_time_ts", range=models.Range(lte=now_ts + 60)))
+    must.append(models.FieldCondition(key="event_time_ts", range=models.Range(lte=latest)))
     where: list = []
     if zones:
         where.append(models.FieldCondition(key="zones", match=models.MatchAny(any=zones)))
@@ -80,7 +87,8 @@ def build_filter(now: datetime, window_min: float, zones: list[str] | None,
     if where:
         must.append(models.Filter(should=where))
     return models.Filter(must=must, must_not=[
-        models.FieldCondition(key="superseded", match=models.MatchValue(value=True))])
+        models.FieldCondition(key="superseded_at_ts", range=models.Range(lte=latest)),
+        models.FieldCondition(key="urgency", match=models.MatchValue(value="Past"))])
 
 
 def _severity(p: dict) -> float:
@@ -134,7 +142,7 @@ class Retriever:
         now = now or utcnow()
         if zones is None and lat is not None and lon is not None:
             zones = geo.zones_for_point(lat, lon)
-        flt = build_filter(now, prm.window_min, zones, lat, lon, prm.radius_km)
+        flt = build_filter(now, prm.window_min, zones, lat, lon, prm.radius_km, prm.clock_skew_s)
         qv = self.embedder.embed_query(question)
         candidates = self.store.search(qv, flt, limit=prm.k * prm.oversample)
         return rerank(candidates, now, prm)

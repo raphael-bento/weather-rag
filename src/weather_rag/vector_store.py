@@ -2,8 +2,8 @@
 
 Why Qdrant: fast concurrent writes with immediate visibility of new points (no
 batch re-index), and payload indexes for the filters this project needs on every
-query: zone codes (keyword), time (integer epoch seconds), superseded (bool) and
-location (geo).
+query: zone codes (keyword), time and replacement time (integer epoch seconds),
+urgency (keyword) and location (geo).
 
 Every chunk is one point. The point id is uuid5(event_id#chunk_index): replaying
 a message (at-least-once delivery, crash recovery, `replay`) overwrites the same
@@ -65,6 +65,9 @@ class VectorStore:
             "event_time_ts": models.PayloadSchemaType.INTEGER,
             "valid_until_ts": models.PayloadSchemaType.INTEGER,
             "superseded": models.PayloadSchemaType.BOOL,
+            "superseded_at_ts": models.PayloadSchemaType.INTEGER,
+            "urgency": models.PayloadSchemaType.KEYWORD,
+            "chunk_index": models.PayloadSchemaType.INTEGER,
             "location": models.PayloadSchemaType.GEO,
         }
         for field, schema in indexes.items():
@@ -110,10 +113,22 @@ class VectorStore:
         if points:
             self.c.upsert(self.name, points=points, wait=True)
 
-    def _mark_superseded(self, alert_ids: set[str]) -> None:
-        if alert_ids:
-            self.c.set_payload(self.name, payload={"superseded": True}, points=models.Filter(
-                must=[models.FieldCondition(key="alert_id", match=models.MatchAny(any=sorted(alert_ids)))]))
+    def _replacement_times(self, alert_ids: set[str]) -> dict[str, int]:
+        """For each id, the send time of the first indexed alert that replaces it."""
+        times: dict[str, int] = {}
+        flt = models.Filter(must=[
+            models.FieldCondition(key="references", match=models.MatchAny(any=sorted(alert_ids))),
+            models.FieldCondition(key="chunk_index", match=models.MatchValue(value=0))])
+        offset = None
+        while True:
+            newer, offset = self.c.scroll(self.name, limit=1000, offset=offset, scroll_filter=flt,
+                                          with_payload=["references", "event_time_ts"])
+            for pt in newer:
+                sent = pt.payload["event_time_ts"]
+                for r in alert_ids.intersection(pt.payload["references"]):
+                    times[r] = min(sent, times.get(r, sent))
+            if offset is None:
+                return times
 
     def apply_supersession(self, events: list[WeatherEvent]) -> int:
         """NWS Update/Cancel messages list the alert versions they replace in `references`.
@@ -122,18 +137,27 @@ class VectorStore:
           (a) every version referenced by an alert of the batch, and
           (b) every alert of the batch that is referenced by an already indexed newer
               version (out-of-order delivery across partitions, or replays).
-        At most 2-3 Qdrant calls per batch. Returns the number of alert ids marked.
+        `superseded_at_ts` keeps the time of the first replacement, so a query about a
+        past moment still sees the versions that were live then.
+        Returns the number of alert ids marked.
         """
         alerts = [e for e in events if e.source == "nws_alert"]
-        referenced = {r for e in alerts for r in e.attrs.get("references", []) if r}
-        batch_ids = {e.attrs["alert_id"] for e in alerts if e.attrs.get("alert_id")}
-        late = set()
-        if batch_ids:
-            newer, _ = self.c.scroll(self.name, limit=10_000, with_payload=["references"], scroll_filter=models.Filter(
-                must=[models.FieldCondition(key="references", match=models.MatchAny(any=sorted(batch_ids)))]))
-            late = batch_ids & {r for p in newer for r in (p.payload or {}).get("references", [])}
-        self._mark_superseded(referenced | late)
-        return len(referenced | late)
+        ids = {r for e in alerts for r in e.attrs.get("references", []) if r}
+        ids |= {e.attrs["alert_id"] for e in alerts if e.attrs.get("alert_id")}
+        if not ids:
+            return 0
+        times = self._replacement_times(ids)
+        by_time: dict[int, list[str]] = {}
+        for alert_id, sent in times.items():
+            by_time.setdefault(sent, []).append(alert_id)
+        if by_time:
+            self.c.batch_update_points(self.name, wait=True, update_operations=[
+                models.SetPayloadOperation(set_payload=models.SetPayload(
+                    payload={"superseded": True, "superseded_at_ts": sent},
+                    filter=models.Filter(must=[
+                        models.FieldCondition(key="alert_id", match=models.MatchAny(any=sorted(group)))])))
+                for sent, group in by_time.items()])
+        return len(times)
 
     def prune(self, now: datetime, keep_hours: float = 24) -> None:
         """Retention: drop chunks that are both expired and older than `keep_hours`."""

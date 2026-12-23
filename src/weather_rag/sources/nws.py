@@ -2,13 +2,15 @@
 
 `/alerts/active` returns every active CAP alert in the US as GeoJSON. Each alert
 *version* has its own `id`; updates and cancellations point to the versions they
-replace through `references`. ~95% of alerts carry no polygon and are located
+replace through `references` and, for versions that have already expired, through
+the `expiredReferences` parameter. ~95% of alerts carry no polygon and are located
 only by their UGC zone codes (`geocode.UGC`), which is why location matching in
 this project is zone-based (see geo.py).
 """
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 from typing import Any, Iterator
 
@@ -21,6 +23,7 @@ from ..schema import WeatherEvent, parse_iso, to_iso, utcnow
 log = logging.getLogger(__name__)
 
 ALERTS_URL = "https://api.weather.gov/alerts/active"
+_ALERT_OID = re.compile(r"2\.49\.0\.1\.840\.0\.[^,\s]+")
 
 
 class NWSAlertsClient:
@@ -66,6 +69,14 @@ def _iso_or_none(s: str | None) -> str | None:
     return to_iso(parse_iso(s)) if s else None
 
 
+def replaced_ids(p: dict[str, Any]) -> list[str]:
+    """Ids of every alert version this message replaces, expired ones included."""
+    ids = [r["identifier"] for r in p.get("references") or [] if r.get("identifier")]
+    for entry in (p.get("parameters") or {}).get("expiredReferences") or []:
+        ids += [f"urn:oid:{oid}" for oid in _ALERT_OID.findall(entry)]
+    return list(dict.fromkeys(ids))
+
+
 def feature_to_event(feature: dict[str, Any], ingest_time: datetime) -> WeatherEvent:
     p = feature["properties"]
     lat, lon = _centroid(feature.get("geometry"))
@@ -104,7 +115,7 @@ def feature_to_event(feature: dict[str, Any], ingest_time: datetime) -> WeatherE
             "urgency": p.get("urgency"),
             "certainty": p.get("certainty"),
             "message_type": p.get("messageType"),     # Alert | Update | Cancel
-            "references": [r.get("identifier") for r in p.get("references") or []],
+            "references": replaced_ids(p),
             "area_desc": p.get("areaDesc"),
             "sender": p.get("senderName"),
             "vtec": vtec,
