@@ -1,0 +1,76 @@
+hazards:
+  winter:
+    events: [Winter Weather Advisory, Winter Storm Warning, Winter Storm Watch, Blizzard Warning, Snow Squall Warning]
+    official: Winter Storm, Winter Weather, Blizzard or Snow Squall
+    plain:
+      - Will the roads be icy and slippery if I drive?
+      - How much will I have to shovel, and will travel be difficult?
+      - Should I stay off the roads because of ice and whiteout conditions?
+  sea:
+    events: [Small Craft Advisory, Gale Warning, Gale Watch, Storm Warning, Storm Watch, Hazardous Seas Warning, Hazardous Seas Watch, Brisk Wind Advisory, Heavy Freezing Spray Warning, Special Marine Warning]
+    official: Small Craft, Gale, Storm or Hazardous Seas
+    plain:
+      - Is it safe to take my boat out?
+      - How rough is the water offshore?
+      - We planned a fishing trip offshore, should we stay in port?
+  wind:
+    events: [Wind Advisory, High Wind Warning, High Wind Watch]
+    official: Wind Advisory, High Wind Warning or High Wind Watch
+    plain:
+      - Could trees and power lines come down from strong gusts?
+      - Is it too gusty to drive a truck or a camper van?
+      - Should I tie down my garden furniture so it does not blow away?
+  flood:
+    events: [Flood Warning, Flood Watch, Flood Advisory, Flash Flood Warning, Flash Flood Watch]
+    official: Flood or Flash Flood
+    plain:
+      - Is the river going to overflow near me?
+      - Could heavy rain put water over the roads?
+      - Is the creek rising, should I move to higher ground?
+  coastal_flood:
+    events: [Coastal Flood Advisory, Coastal Flood Watch, Coastal Flood Warning]
+    official: Coastal Flood
+    plain:
+      - Will the tide push water onto the streets near the shore?
+      - Could sea water reach my house on the waterfront?
+      - Will the parking lots by the bay be under water at high tide?
+  beach:
+    events: [High Surf Advisory, High Surf Warning, Rip Current Statement, Beach Hazards Statement]
+    official: High Surf, Rip Current or Beach Hazards
+    plain:
+      - Is it safe to go swimming in the ocean?
+      - Are the waves dangerous for people standing near the shore?
+      - Can my kids play in the ocean?
+  cold:
+    events: [Cold Weather Advisory, Extreme Cold Warning, Extreme Cold Watch, Freeze Warning, Freeze Watch, Frost Advisory]
+    official: Extreme Cold, Cold Weather, Freeze or Frost
+    plain:
+      - Do I need to protect my plants and water pipes?
+      - How low will the temperature drop, and is that dangerous?
+      - Could I get hypothermia if I stay outside?
+  fog:
+    events: [Dense Fog Advisory, Freezing Fog Advisory]
+    official: Dense Fog or Freezing Fog
+    plain:
+      - Will thick mist make it hard to see the road?
+      - Is it too hazy to drive safely?
+      - Do I need to slow down because I cannot see far ahead in the mist?
+  thunderstorm:
+    events: [Severe Thunderstorm Warning, Severe Thunderstorm Watch, Tornado Warning, Tornado Watch]
+    official: Severe Thunderstorm or Tornado
+    plain:
+      - Do I need to take shelter from lightning, hail or a twister?
+      - Could large hail damage my car?
+      - Should I go down to the basement?
+  fire:
+    events: [Red Flag Warning, Fire Weather Watch]
+    official: Red Flag or Fire Weather
+    plain:
+      - Is it too dry to burn leaves outside?
+      - Could a small spark spread quickly through dry grass?
+      - Can we light a barbecue in the woods, or is it too dangerous?
+official_templates:
+  - Are there any {names} alerts in effect?
+  - Which {names} alerts are active?
+  - What do the current {names} alerts say?
+not_scored: [Special Weather Statement, Marine Weather Statement, Hydrologic Outlook, Lake Wind Advisory, Blowing Dust Advisory, Dust Storm Warning, Dust Advisory, Air Quality Alert, Avalanche Warning, Avalanche Watch, Local Area Emergency]
