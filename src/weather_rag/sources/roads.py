@@ -14,8 +14,9 @@ nearby user queries without modifying the retriever.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from datetime import datetime
-from typing import Any, Iterator
+from typing import Any
 
 import requests
 

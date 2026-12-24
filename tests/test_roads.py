@@ -77,6 +77,7 @@ def test_openmeteo_threshold_sources_documented():
 
 def test_road_event_supported_in_producers_and_replay():
     from pathlib import Path
+
     from weather_rag.producers import TOPIC_BY_SOURCE, load_recordings, run_roads
 
     assert "road_event" in TOPIC_BY_SOURCE

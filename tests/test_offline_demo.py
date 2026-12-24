@@ -11,7 +11,12 @@ APP_DIR = Path(__file__).resolve().parents[1] / "app"
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
-from streamlit_app import DemoHit, _structured_extractive_answer, assess_risk, filter_active_events
+from streamlit_app import (
+    DemoHit,
+    _structured_extractive_answer,
+    assess_risk,
+    filter_active_events,
+)
 
 
 def _alert(alert_id: str, event_dt, valid_until_dt, msg_type: str = "Alert",

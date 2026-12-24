@@ -15,6 +15,7 @@ Supports two modes:
 from __future__ import annotations
 
 import html
+import logging
 import math
 import re
 import sys
@@ -26,6 +27,8 @@ from pathlib import Path
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -215,7 +218,8 @@ def check_live_qdrant() -> dict | None:
         )[0]
         newest = newest_pts[0].payload if newest_pts else None
         return {"points": total, "counts": counts, "newest": newest, "collection": store.name}
-    except Exception:
+    except (OSError, RuntimeError, ValueError, ImportError) as exc:
+        log.debug("Qdrant unavailable: %s", exc)
         return None
 
 
@@ -232,7 +236,8 @@ def fetch_recent_qdrant_points(limit: int = 120) -> list[dict]:
             order_by=models.OrderBy(key="event_time_ts", direction=models.Direction.DESC),
         )[0]
         return [p.payload for p in pts if p.payload]
-    except Exception:
+    except (OSError, RuntimeError, ValueError, ImportError) as exc:
+        log.debug("Failed to scroll Qdrant points: %s", exc)
         return []
 
 
@@ -253,7 +258,8 @@ def load_jsonl_files(file_paths: tuple[str, ...]) -> list[WeatherEvent]:
                     if ev.event_id not in seen:
                         seen.add(ev.event_id)
                         events.append(ev)
-                except Exception:
+                except (ValueError, TypeError, KeyError) as exc:
+                    log.debug("Skipping malformed JSONL line in %s: %s", p.name, exc)
                     continue
     events.sort(key=lambda e: parse_iso(e.event_time), reverse=True)
     return events
@@ -273,8 +279,8 @@ def retime_to_now(events: list[WeatherEvent], now: datetime) -> list[WeatherEven
     for e in events:
         delta = (now - timedelta(minutes=1)) - newest_by_src[e.source]
 
-        def sh(s: str | None) -> str | None:
-            return to_iso(parse_iso(s) + delta) if s else None
+        def sh(s: str | None, shift: timedelta = delta) -> str | None:
+            return to_iso(parse_iso(s) + shift) if s else None
 
         out.append(
             WeatherEvent(
@@ -541,8 +547,8 @@ def generate_advisory(question: str, hits: list, now: datetime, place: str | Non
         try:
             from weather_rag.generator import generate
             return generate(question, hits, now, place=place, backend="anthropic")
-        except Exception:
-            pass
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            log.debug("Anthropic backend unavailable, falling back to extractive: %s", exc)
     return _structured_extractive_answer(hits, now, place)
 
 
@@ -734,6 +740,7 @@ def render_hits_list(hits: list, key_prefix: str = "") -> None:
 def inject_live_kafka_canary(place_name: str, lat: float, lon: float) -> dict:
     """Publish a real synthetic canary alert to Kafka and time until Qdrant retrieves it."""
     import random
+
     from weather_rag import geo
     from weather_rag.kafka_io import EventProducer
     from weather_rag.retriever import RetrievalParams, Retriever
@@ -863,7 +870,7 @@ def main() -> None:
             "Freshness decay half-life (min)",
             min_value=5,
             max_value=120,
-            value=int(round(settings.recency_half_life_min)),
+            value=round(settings.recency_half_life_min),
             step=5,
         )
         w_rec = st.slider(
@@ -877,7 +884,7 @@ def main() -> None:
         w_sem = round(max(0.0, 1.0 - w_rec - w_sev), 2)
         st.caption(
             f"Ranking mix (default from config.py: `100%/0%/0%`): "
-            f"`{int(round(w_sem * 100))}%` text match + `{int(round(w_rec * 100))}%` freshness + `{int(round(w_sev * 100))}%` severity"
+            f"`{round(w_sem * 100)}%` text match + `{round(w_rec * 100)}%` freshness + `{round(w_sev * 100)}%` severity"
         )
         top_k = st.slider("Number of sources to retrieve", min_value=3, max_value=10, value=5)
         compare_label = (
@@ -1006,7 +1013,7 @@ def main() -> None:
                     left_title = (
                         f"Default Ranking — Similarity Only (avg age `{mean_main:.1f} min`)"
                         if w_rec == 0.0
-                        else f"Recency-Weighted — {int(round(w_rec * 100))}% Freshness (avg age `{mean_main:.1f} min`)"
+                        else f"Recency-Weighted — {round(w_rec * 100)}% Freshness (avg age `{mean_main:.1f} min`)"
                     )
                     st.markdown(f"#### {left_title}")
                     render_hits_list(hits_main, key_prefix="main")
@@ -1084,10 +1091,11 @@ def main() -> None:
                         f"Switch to **Advisory Console & Map** to see it jump to rank #1."
                     )
 
-            if st.session_state["injected_events"]:
-                if st.button("Clear injected replay probes", use_container_width=True):
-                    st.session_state["injected_events"] = []
-                    st.rerun()
+            if st.session_state["injected_events"] and st.button(
+                "Clear injected replay probes", use_container_width=True
+            ):
+                st.session_state["injected_events"] = []
+                st.rerun()
 
         with col_rep:
             if mode == "Live Kafka + Qdrant" and live_qdrant:
