@@ -1,8 +1,8 @@
 """Answer generation from retrieved context.
 
 Backends
-  anthropic   Claude (default claude-opus-5-5, effort "low" to keep query->answer latency
-              small). Server-side refusal fallbacks are enabled (`fallbacks="default"`).
+  anthropic   Claude (default claude-haiku-5-5, effort "low" to keep query->answer latency
+              small). Server-side refusal fallbacks are enabled for models that have them.
   ollama      open model on this machine (default qwen3:8b), free.
   extractive  no LLM: a deterministic, templated digest of the top hits. Used when no
               Claude credentials are available, and as the no-LLM baseline in the report.
