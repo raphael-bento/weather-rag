@@ -83,6 +83,7 @@ def _resolve_place(args) -> tuple[float | None, float | None, str | None]:
 
 
 def cmd_ask(args) -> None:
+    from . import geo
     from .generator import generate
     from .metrics import MetricsLog
     from .retriever import RetrievalParams, Retriever
@@ -95,7 +96,7 @@ def cmd_ask(args) -> None:
     t0 = time.perf_counter()
     hits = retriever.retrieve(args.question, lat=lat, lon=lon, now=now, params=prm)
     retrieve_ms = (time.perf_counter() - t0) * 1000
-    answer = generate(args.question, hits, now, place, backend=args.backend)
+    answer = generate(args.question, hits, now, place, backend=args.backend, tz=geo.time_zone(lat, lon))
     total_ms = (time.perf_counter() - t0) * 1000
 
     if args.show_context:

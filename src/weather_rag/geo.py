@@ -35,18 +35,23 @@ def _save_cache(cache: dict) -> None:
 
 
 def point_info(lat: float, lon: float) -> dict:
-    """Return {'zones': [...], 'city': str, 'state': str} for a US point (cached)."""
+    """Return {'zones': [...], 'city': str, 'state': str, 'time_zone': str} for a US point (cached)."""
     key = f"{lat:.4f},{lon:.4f}"
     with _lock:
         cache = _load_cache()
-        if key in cache:
+        if "time_zone" in cache.get(key, {}):
             return cache[key]
-    r = requests.get(
-        f"https://api.weather.gov/points/{key}",
-        headers={"User-Agent": settings.nws_user_agent, "Accept": "application/geo+json"},
-        timeout=15,
-    )
-    r.raise_for_status()
+    try:
+        r = requests.get(
+            f"https://api.weather.gov/points/{key}",
+            headers={"User-Agent": settings.nws_user_agent, "Accept": "application/geo+json"},
+            timeout=15,
+        )
+        r.raise_for_status()
+    except requests.RequestException:
+        if key in cache:   # saved by an older version, without the time zone
+            return cache[key]
+        raise
     p = r.json()["properties"]
     zones = []
     for field in ("forecastZone", "county", "fireWeatherZone"):
@@ -56,7 +61,8 @@ def point_info(lat: float, lon: float) -> dict:
             if code not in zones:
                 zones.append(code)
     rel = (p.get("relativeLocation") or {}).get("properties", {})
-    info = {"zones": zones, "city": rel.get("city"), "state": rel.get("state"), "wfo": p.get("gridId")}
+    info = {"zones": zones, "city": rel.get("city"), "state": rel.get("state"), "wfo": p.get("gridId"),
+            "time_zone": p.get("timeZone")}
     with _lock:
         cache = _load_cache()
         cache[key] = info
@@ -70,3 +76,14 @@ def zones_for_point(lat: float, lon: float) -> list[str]:
     except requests.RequestException as e:
         log.warning("zone lookup failed for %s,%s: %s", lat, lon, e)
         return []
+
+
+def time_zone(lat: float | None, lon: float | None) -> str | None:
+    """Time zone name such as America/New_York, or None when it is not known."""
+    if lat is None or lon is None:
+        return None
+    try:
+        return point_info(lat, lon).get("time_zone")
+    except requests.RequestException as e:
+        log.warning("time zone lookup failed for %s,%s: %s", lat, lon, e)
+        return None

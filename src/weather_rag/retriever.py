@@ -20,9 +20,13 @@ Two stages:
 Older nowcasts of a location are dropped when a newer one is retrieved: two
 forecasts for the same place and time would contradict each other.
 
-When the user's coordinates are known, the nearest city's newest nowcast and the two
-nearest road closures are added after the ranked hits if they are not already there.
-Alerts would otherwise push them out, and the answer would say that none is reported.
+When the user's coordinates are known, the two nearest alerts, the nearest city's newest
+nowcast and the two nearest road closures are added after the ranked hits if they are not
+already there. The ranking does not use distance, so the warning for the user's own town
+can be far down the list, and alerts would push the nowcast and the roads out.
+
+The search works on chunks, but the LLM gets the whole alert (`Hit.full_text`): the best
+chunk of an alert can be a closing sentence without the hazard or the area.
 """
 from __future__ import annotations
 
@@ -55,6 +59,7 @@ class Hit:
     severity: float
     score: float
     payload: dict
+    full_text: str | None = None      # all chunks of an alert, when it has more than one
 
 
 @dataclass
@@ -70,7 +75,8 @@ class RetrievalParams:
     oversample: int = 5
     clock_skew_s: int = 60
     max_chunks_per_event: int = 2
-    nearby_nowcasts: int = 1          # added to the k hits when the user's coordinates are known
+    nearby_alerts: int = 2            # added to the k hits when the user's coordinates are known
+    nearby_nowcasts: int = 1
     nearby_roads: int = 2
 
 
@@ -174,14 +180,22 @@ class Retriever:
         candidates = self.store.search(qv, flt, limit=prm.k * prm.oversample)
         hits = rerank(candidates, now, prm)
         if lat is None or lon is None:
-            return hits
+            return self._with_full_text(hits)
+        alerts = self._nearby("nws_alert", qv, lat, lon, now, prm, prm.nearby_alerts)
         nowcasts = self._nearby("openmeteo_nowcast", qv, lat, lon, now, prm, prm.nearby_nowcasts)
         roads = self._nearby("road_event", qv, lat, lon, now, prm, prm.nearby_roads)
         newest = {h.payload.get("area_desc"): h.event_id for h in nowcasts}
         hits = [h for h in hits if h.source != "openmeteo_nowcast"
                 or newest.get(h.payload.get("area_desc"), h.event_id) == h.event_id]
         have = {h.event_id for h in hits}
-        return hits + [h for h in nowcasts + roads if h.event_id not in have]
+        return self._with_full_text(hits + [h for h in alerts + nowcasts + roads if h.event_id not in have])
+
+    def _with_full_text(self, hits: list[Hit]) -> list[Hit]:
+        alerts = [h for h in hits if h.source == "nws_alert"]
+        texts = self.store.full_texts({h.event_id: h.payload["n_chunks"] for h in alerts if h.payload["n_chunks"] > 1})
+        for h in alerts:
+            h.full_text = texts.get(h.event_id)
+        return hits
 
     def _nearby(self, source: str, qv: list[float], lat: float, lon: float, now: datetime,
                 prm: RetrievalParams, n: int) -> list[Hit]:
@@ -189,5 +203,5 @@ class Retriever:
             return []
         flt = build_filter(now, prm.window_min, None, lat, lon, prm.radius_km, prm.clock_skew_s)
         flt.must.append(models.FieldCondition(key="source", match=models.MatchValue(value=source)))
-        points = self.store.search(qv, flt, limit=100)
+        points = self.store.search(qv, flt, limit=2000)
         return nearest(rerank(points, now, replace(prm, k=len(points))), lat, lon, n) if points else []
