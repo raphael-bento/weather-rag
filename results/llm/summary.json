@@ -1,0 +1,60 @@
+{
+  "models": {
+    "extractive": {
+      "answers": 40,
+      "without_faithfulness_score": 0,
+      "faithfulness": 0.9182,
+      "relevancy": 0.5183,
+      "cites_a_correct_alert": 1.0,
+      "wrongly_declines": 0.0,
+      "correctly_declines": 0.0,
+      "median_s": 0.0,
+      "p95_s": 0.0,
+      "dollars_per_1000_answers": 0.0
+    },
+    "haiku": {
+      "answers": 120,
+      "without_faithfulness_score": 0,
+      "faithfulness": 0.7879,
+      "relevancy": 0.7086,
+      "cites_a_correct_alert": 0.9896,
+      "wrongly_declines": 0.375,
+      "correctly_declines": 1.0,
+      "median_s": 2.44,
+      "p95_s": 4.81,
+      "dollars_per_1000_answers": 0.382
+    },
+    "qwen": {
+      "answers": 120,
+      "without_faithfulness_score": 0,
+      "faithfulness": 0.6998,
+      "relevancy": 0.6798,
+      "cites_a_correct_alert": 0.9896,
+      "wrongly_declines": 0.0104,
+      "correctly_declines": 1.0,
+      "median_s": 10.24,
+      "p95_s": 14.21,
+      "dollars_per_1000_answers": 0.0
+    }
+  },
+  "qwen_minus_haiku_faithfulness": {
+    "mean": -0.08811996898297209,
+    "low": -0.12798880989483014,
+    "high": -0.04773255606233185,
+    "se": 0.020515142612871386,
+    "n": 32,
+    "offices": 32,
+    "no_difference": 0,
+    "verdict": "hurts"
+  },
+  "judge_check": {
+    "answers": 20,
+    "mean_absolute_difference": 0.211,
+    "judge_minus_human": {
+      "qwen": 0.228,
+      "haiku": 0.026
+    },
+    "kinder_to_haiku_by": -0.202
+  },
+  "total_dollars": 9.15
+}

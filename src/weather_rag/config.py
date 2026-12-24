@@ -65,8 +65,10 @@ class Settings:
 
     # Generation
     llm_backend: str = _env("LLM_BACKEND", "anthropic")
-    llm_model: str = _env("LLM_MODEL", "claude-opus-5-5")
+    llm_model: str = _env("LLM_MODEL", "claude-haiku-5-5")
     llm_effort: str = _env("LLM_EFFORT", "low")
+    ollama_url: str = _env("OLLAMA_URL", "http://127.0.0.1:11434")
+    ollama_model: str = _env("OLLAMA_MODEL", "qwen3:8b")
 
     # Paths
     data_dir: Path = PROJECT_ROOT / "data"

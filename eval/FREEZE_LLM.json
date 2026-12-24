@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-23T22:52:04+00:00",
+  "commit_before": "eda55dc57567e3761fc4248f565b74f06d1c984c",
+  "sha256": {
+    "eval/hazards.yaml": "4d4b2bf500902f62612e3aace579bc1dac05a169a82cce55d762c876c069da00",
+    "eval/questions_llm.json": "704fe2105200840a40bd4f785c4ef56a7a15eca4cdfc6b9bba638e29279001b2",
+    "eval/llm_contexts.json": "19cd4dd360883fb763f6efc000501b7919e70c314d5b4d7b0297b67460d1789d",
+    "scripts/run_llm_experiment.py": "32f2263a949454b0692530941d5ebf10fd57cc64986355238953acbfaf38643d",
+    "scripts/judge_answers.py": "e1cd26bd5d5f3615e3b0339683532abd55af46329c0df77bf73c572ba141616c",
+    "scripts/search_eval.py": "d5a7d2451ecd7567481e73fd156ffa374aa92b569e5947fef17ab8a8531020dc",
+    "src/weather_rag/generator.py": "89ad1b537dc90b99f95494c3a13be175efa07e9232862c71a63d88ace926f592",
+    "requirements-eval.txt": "38032ad3c94dd55c559fc72a25c6cfe0497953a20bc2b0b93b18d4fc81a81c2d"
+  }
+}

@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--lon", type=float)
     p.add_argument("--window", type=float, default=60.0, help="minutes of recent nowcasts/expired alerts to consider")
     p.add_argument("--k", type=int, default=settings.top_k)
-    p.add_argument("--backend", choices=["anthropic", "extractive"])
+    p.add_argument("--backend", choices=["anthropic", "ollama", "extractive"])
     p.add_argument("--show-context", action="store_true")
     p.set_defaults(func=cmd_ask)
 
