@@ -386,6 +386,79 @@ def filter_active_events(events: list[WeatherEvent], now: datetime,
     return active
 
 
+_US_STATE_NAMES = {
+    "AL": "alabama", "AK": "alaska", "AZ": "arizona", "AR": "arkansas", "CA": "california",
+    "CO": "colorado", "CT": "connecticut", "DE": "delaware", "FL": "florida", "GA": "georgia",
+    "HI": "hawaii", "ID": "idaho", "IL": "illinois", "IN": "indiana", "IA": "iowa",
+    "KS": "kansas", "KY": "kentucky", "LA": "louisiana", "ME": "maine", "MD": "maryland",
+    "MA": "massachusetts", "MI": "michigan", "MN": "minnesota", "MS": "mississippi", "MO": "missouri",
+    "MT": "montana", "NE": "nebraska", "NV": "nevada", "NH": "new hampshire", "NJ": "new jersey",
+    "NM": "new mexico", "NY": "new york", "NC": "north carolina", "ND": "north dakota", "OH": "ohio",
+    "OK": "oklahoma", "OR": "oregon", "PA": "pennsylvania", "RI": "rhode island", "SC": "south carolina",
+    "SD": "south dakota", "TN": "tennessee", "TX": "texas", "UT": "utah", "VT": "vermont",
+    "VA": "virginia", "WA": "washington", "WV": "west virginia", "WI": "wisconsin", "WY": "wyoming",
+    "DC": "district of columbia",
+}
+_GENERIC_PLACE_WORDS = {
+    "county", "watched", "city", "united", "states", "central", "north", "south", "east", "west",
+    "northern", "southern", "eastern", "western", "coastal", "inland", "bay", "area", "metro",
+}
+
+
+def _parse_place_filter(place_name: str | None) -> tuple[str | None, list[str]]:
+    """Extract (2-letter US state code, specific city/county phrases) from a display name."""
+    if not place_name:
+        return None, []
+    state_code: str | None = None
+    for code in re.findall(r"\b([A-Z]{2})\b", place_name):
+        if code in _US_STATE_NAMES:
+            state_code = code
+    state_full = _US_STATE_NAMES.get(state_code or "", "")
+
+    phrases: list[str] = []
+    for seg in re.split(r"[,/()—\-]+", place_name):
+        words = [
+            w for w in re.findall(r"[a-z]+", seg.lower())
+            if w not in _GENERIC_PLACE_WORDS
+            and w != (state_code or "").lower()
+            and w != state_full
+            and w not in _US_STATE_NAMES.values()
+        ]
+        if words:
+            phrases.append(" ".join(words))
+    return state_code, list(dict.fromkeys(phrases))
+
+
+def _matches_replay_location(ev: WeatherEvent, lat: float, lon: float,
+                             state_code: str | None, place_phrases: list[str],
+                             radius_km: float) -> bool:
+    """Match an event to the queried location without cross-state false positives.
+
+    - Geolocated events (nowcasts, road closures, polygon alerts): matched strictly by
+      Haversine distance <= `radius_km`.
+    - Zone-only NWS alerts (no lat/lon): require both a matching US state (via UGC zone
+      prefix or state code/name) AND a specific county/city phrase match.
+    """
+    if ev.lat is not None and ev.lon is not None:
+        return _haversine_km(lat, lon, ev.lat, ev.lon) <= radius_km
+
+    if not place_phrases:
+        return False
+
+    area_raw = f"{ev.attrs.get('area_desc') or ''} {ev.title}"
+    area_low = area_raw.lower()
+    if state_code:
+        in_state_zone = any(z.upper().startswith(state_code) for z in ev.zones)
+        in_state_text = bool(
+            re.search(rf"\b{state_code}\b", area_raw)
+            or _US_STATE_NAMES[state_code] in area_low
+        )
+        if not (in_state_zone or in_state_text):
+            return False
+
+    return any(re.search(rf"\b{re.escape(phrase)}\b", area_low) for phrase in place_phrases)
+
+
 def replay_retrieve(
     question: str,
     events: list[WeatherEvent],
@@ -402,20 +475,14 @@ def replay_retrieve(
 ) -> list[DemoHit]:
     events = filter_active_events(events, now)
     q_tokens = _tokenize(question)
-    place_tokens = _tokenize(place_name or "") - {"county", "watched", "city", "united", "states"}
+    state_code, place_phrases = _parse_place_filter(place_name)
     hits: list[DemoHit] = []
 
     for ev in events:
-        if lat is not None and lon is not None:
-            loc_match = False
-            if ev.lat is not None and ev.lon is not None:
-                loc_match = _haversine_km(lat, lon, ev.lat, ev.lon) <= radius_km
-            if not loc_match and place_tokens:
-                area_text = f"{ev.title} {ev.attrs.get('area_desc') or ''} {ev.attrs.get('location_name') or ''}"
-                if place_tokens & _tokenize(area_text):
-                    loc_match = True
-            if not loc_match:
-                continue
+        if lat is not None and lon is not None and not _matches_replay_location(
+            ev, lat, lon, state_code, place_phrases, radius_km
+        ):
+            continue
 
         ev_dt = parse_iso(ev.event_time)
         age_s = max(0.0, (now - ev_dt).total_seconds())

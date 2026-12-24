@@ -239,3 +239,83 @@ def test_replay_retrieve_appends_nearest_nowcast_and_two_closest_roads():
     assert "openmeteo:orlando:new" in [h.event_id for h in hits]
     road_ids = [h.event_id for h in hits if h.source == "road_event"]
     assert road_ids == ["road:fdot:r0", "road:fdot:r1"]
+
+
+def test_replay_retrieve_does_not_match_hawaii_or_miami_for_orlando():
+    now = utcnow()
+    hawaii_surf = WeatherEvent(
+        event_id="nws:hi-surf-1",
+        source="nws_alert",
+        event_time=to_iso(now - timedelta(minutes=5)),
+        ingest_time=to_iso(now - timedelta(minutes=5)),
+        title="High Surf Warning for Central Oahu",
+        text="High Surf Warning for Central Oahu, Hawaii.",
+        valid_from=to_iso(now - timedelta(minutes=10)),
+        valid_until=to_iso(now + timedelta(hours=3)),
+        zones=["HIZ012"],
+        attrs={"alert_id": "hi-surf-1", "event": "High Surf Warning", "severity": "Severe", "area_desc": "Central Oahu"},
+    )
+    miami_nc = WeatherEvent(
+        event_id="openmeteo:miami:1",
+        source="openmeteo_nowcast",
+        event_time=to_iso(now - timedelta(minutes=2)),
+        ingest_time=to_iso(now - timedelta(minutes=2)),
+        title="Nowcast Miami, FL: clear sky",
+        text="15-minute nowcast for Miami, FL.",
+        valid_from=to_iso(now - timedelta(minutes=2)),
+        valid_until=to_iso(now + timedelta(hours=2)),
+        lat=25.7617,
+        lon=-80.1918,
+        attrs={"location_name": "Miami, FL", "hazard_flags": []},
+    )
+    orlando_nc = WeatherEvent(
+        event_id="openmeteo:orlando:1",
+        source="openmeteo_nowcast",
+        event_time=to_iso(now - timedelta(minutes=2)),
+        ingest_time=to_iso(now - timedelta(minutes=2)),
+        title="Nowcast Orlando, FL: heavy rain",
+        text="15-minute nowcast for Orlando, FL.",
+        valid_from=to_iso(now - timedelta(minutes=2)),
+        valid_until=to_iso(now + timedelta(hours=2)),
+        lat=28.5383,
+        lon=-81.3792,
+        attrs={"location_name": "Orlando, FL", "hazard_flags": ["heavy rain rates forecast"]},
+    )
+    volusia_zone_alert = WeatherEvent(
+        event_id="nws:fl-volusia-1",
+        source="nws_alert",
+        event_time=to_iso(now - timedelta(minutes=5)),
+        ingest_time=to_iso(now - timedelta(minutes=5)),
+        title="Flood Watch for Volusia County",
+        text="Flood Watch for Volusia County, FL.",
+        valid_from=to_iso(now - timedelta(minutes=10)),
+        valid_until=to_iso(now + timedelta(hours=3)),
+        zones=["FLZ141"],
+        attrs={"alert_id": "fl-volusia-1", "event": "Flood Watch", "severity": "Severe", "area_desc": "Coastal Volusia"},
+    )
+
+    hits = replay_retrieve(
+        "What is the likelihood of a flash flood in the next 30 minutes?",
+        [hawaii_surf, miami_nc, orlando_nc, volusia_zone_alert],
+        now=now,
+        lat=28.5383,
+        lon=-81.3792,
+        place_name="Central Florida (Orlando / Volusia, FL)",
+        k=5,
+        half_life_min=30.0,
+        w_sem=1.0,
+        w_rec=0.0,
+        w_sev=0.0,
+        radius_km=100.0,
+    )
+    ids = {h.event_id for h in hits}
+    assert "nws:hi-surf-1" not in ids
+    assert "openmeteo:miami:1" not in ids
+    assert "openmeteo:orlando:1" in ids
+    assert "nws:fl-volusia-1" in ids
+
+
+def test_sample_nowcast_file_includes_orlando():
+    sample = Path(__file__).resolve().parents[1] / "data" / "samples" / "openmeteo_nowcast_sample.jsonl"
+    evs = [WeatherEvent.from_json(line) for line in sample.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert any(e.attrs.get("location_id") == "orlando" for e in evs)
