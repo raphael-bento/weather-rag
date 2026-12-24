@@ -1,0 +1,82 @@
+{
+ "S01": {
+  "id": "B22",
+  "model": "qwen"
+ },
+ "S02": {
+  "id": "B30",
+  "model": "qwen"
+ },
+ "S03": {
+  "id": "B28",
+  "model": "qwen"
+ },
+ "S04": {
+  "id": "B09",
+  "model": "haiku"
+ },
+ "S05": {
+  "id": "B24",
+  "model": "qwen"
+ },
+ "S06": {
+  "id": "B09",
+  "model": "qwen"
+ },
+ "S07": {
+  "id": "B24",
+  "model": "haiku"
+ },
+ "S08": {
+  "id": "B05",
+  "model": "qwen"
+ },
+ "S09": {
+  "id": "B28",
+  "model": "haiku"
+ },
+ "S10": {
+  "id": "B30",
+  "model": "haiku"
+ },
+ "S11": {
+  "id": "B32",
+  "model": "haiku"
+ },
+ "S12": {
+  "id": "B32",
+  "model": "qwen"
+ },
+ "S13": {
+  "id": "B22",
+  "model": "haiku"
+ },
+ "S14": {
+  "id": "B01",
+  "model": "haiku"
+ },
+ "S15": {
+  "id": "B04",
+  "model": "qwen"
+ },
+ "S16": {
+  "id": "B08",
+  "model": "qwen"
+ },
+ "S17": {
+  "id": "B08",
+  "model": "haiku"
+ },
+ "S18": {
+  "id": "B05",
+  "model": "haiku"
+ },
+ "S19": {
+  "id": "B01",
+  "model": "qwen"
+ },
+ "S20": {
+  "id": "B04",
+  "model": "haiku"
+ }
+}
