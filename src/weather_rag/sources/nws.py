@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Iterator
 
 import requests
@@ -23,6 +23,7 @@ from ..schema import WeatherEvent, parse_iso, to_iso, utcnow
 log = logging.getLogger(__name__)
 
 ALERTS_URL = "https://api.weather.gov/alerts/active"
+HISTORY_URL = "https://api.weather.gov/alerts"
 _ALERT_OID = re.compile(r"2\.49\.0\.1\.840\.0\.[^,\s]+")
 
 
@@ -44,6 +45,25 @@ class NWSAlertsClient:
         r.raise_for_status()
         self._etag = r.headers.get("ETag")
         return r.json().get("features", []), fetched
+
+    def forget_etag(self) -> None:
+        """Make the next `fetch` download the full feed again."""
+        self._etag = None
+
+    def fetch_cancellations(self, since: datetime) -> list[dict[str, Any]]:
+        """Cancel messages sent after `since`. `/alerts/active` never contains them."""
+        params = {"status": "actual", "message_type": "cancel", "limit": 500,
+                  "start": since.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        features: list[dict[str, Any]] = []
+        url = HISTORY_URL
+        while url:
+            r = self.s.get(url, params=params, timeout=20)
+            r.raise_for_status()
+            page = r.json()
+            features += page.get("features", [])
+            url = (page.get("pagination") or {}).get("next") if page.get("features") else None
+            params = None   # the next-page link already carries them
+        return features
 
 
 def _centroid(geometry: dict | None) -> tuple[float | None, float | None]:
