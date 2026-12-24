@@ -641,7 +641,7 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
     risk_label, _ = assess_risk(hits)
     lines = [
         f"**As of {newest_hhmm} UTC — Live Weather & Road Summary for {place or 'Selected Area'}**",
-        f"- **Risk Level:** {risk_label}",
+        f"- **Alert Status:** {risk_label}",
     ]
 
     if alerts:
@@ -706,17 +706,17 @@ def assess_risk(hits: list) -> tuple[str, str]:
     test_high = "Extreme" in test_sevs or "Severe" in test_sevs
 
     if real_high and has_test:
-        return "High Hazard Risk — Active Severe Alert (includes TEST probe)", "risk-high"
+        return "Active Severe Alert Nearby (includes TEST probe)", "risk-high"
     if real_high:
-        return "High Hazard Risk — Active Severe Alert", "risk-high"
+        return "Active Severe Alert Nearby", "risk-high"
     if test_high:
         return "TEST — Synthetic Severe Alert Probe Active", "risk-high"
     if "Moderate" in real_sevs or flags or has_road_closure:
         suffix = " (includes TEST probe)" if has_test else ""
-        return f"Moderate Advisory / Active Road Impact{suffix}", "risk-moderate"
+        return f"Active Advisory / Road Impact Nearby{suffix}", "risk-moderate"
     if has_test:
         return "TEST — Synthetic Alert Probe Active", "risk-moderate"
-    return "Low Hazard Risk — No Severe Alerts Retrieved", "risk-low"
+    return "No Severe Alerts Retrieved Nearby", "risk-low"
 
 
 def build_map_dataframe_from_qdrant(payloads: list[dict]) -> pd.DataFrame:
