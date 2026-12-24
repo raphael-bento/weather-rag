@@ -1,22 +1,24 @@
 """Unit tests verifying offline demo filtering drops expired and replaced alerts."""
 from __future__ import annotations
 
+import importlib.util
 import sys
 from datetime import timedelta
 from pathlib import Path
 
 from weather_rag.schema import WeatherEvent, to_iso, utcnow
 
-APP_DIR = Path(__file__).resolve().parents[1] / "app"
-if str(APP_DIR) not in sys.path:
-    sys.path.insert(0, str(APP_DIR))
+APP_PATH = Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py"
+_spec = importlib.util.spec_from_file_location("streamlit_app", APP_PATH)
+assert _spec is not None and _spec.loader is not None
+_app = importlib.util.module_from_spec(_spec)
+sys.modules["streamlit_app"] = _app
+_spec.loader.exec_module(_app)
 
-from streamlit_app import (
-    DemoHit,
-    _structured_extractive_answer,
-    assess_risk,
-    filter_active_events,
-)
+DemoHit = _app.DemoHit
+_structured_extractive_answer = _app._structured_extractive_answer
+assess_risk = _app.assess_risk
+filter_active_events = _app.filter_active_events
 
 
 def _alert(alert_id: str, event_dt, valid_until_dt, msg_type: str = "Alert",
