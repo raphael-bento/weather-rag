@@ -19,11 +19,15 @@ Two stages:
      out, so their default weights are 0; nowcasts use `nowcast_weights`.
 Older nowcasts of a location are dropped when a newer one is retrieved: two
 forecasts for the same place and time would contradict each other.
+
+When the user's coordinates are known, the nearest city's newest nowcast and the two
+nearest road closures are added after the ranked hits if they are not already there.
+Alerts would otherwise push them out, and the answer would say that none is reported.
 """
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from qdrant_client import models
@@ -66,6 +70,8 @@ class RetrievalParams:
     oversample: int = 5
     clock_skew_s: int = 60
     max_chunks_per_event: int = 2
+    nearby_nowcasts: int = 1          # added to the k hits when the user's coordinates are known
+    nearby_roads: int = 2
 
 
 def build_filter(now: datetime, window_min: float, zones: list[str] | None,
@@ -135,6 +141,22 @@ def rerank(points: list[models.ScoredPoint], now: datetime, prm: RetrievalParams
     return out
 
 
+def _distance_km(h: Hit, lat: float, lon: float) -> float:
+    a, b = math.radians(lat), math.radians(h.payload["location"]["lat"])
+    dlon = math.radians(h.payload["location"]["lon"] - lon)
+    x = math.sin((b - a) / 2) ** 2 + math.cos(a) * math.cos(b) * math.sin(dlon / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(x))
+
+
+def nearest(hits: list[Hit], lat: float, lon: float, n: int) -> list[Hit]:
+    """The n nearest events, one chunk per event."""
+    out: dict[str, Hit] = {}
+    for h in sorted(hits, key=lambda h: (_distance_km(h, lat, lon), h.payload["chunk_index"])):
+        if "(all-lanes-open)" not in h.title:
+            out.setdefault(h.event_id, h)
+    return list(out.values())[:n]
+
+
 class Retriever:
     def __init__(self, store: VectorStore | None = None):
         self.store = store or VectorStore()
@@ -150,4 +172,22 @@ class Retriever:
         flt = build_filter(now, prm.window_min, zones, lat, lon, prm.radius_km, prm.clock_skew_s)
         qv = self.embedder.embed_query(question)
         candidates = self.store.search(qv, flt, limit=prm.k * prm.oversample)
-        return rerank(candidates, now, prm)
+        hits = rerank(candidates, now, prm)
+        if lat is None or lon is None:
+            return hits
+        nowcasts = self._nearby("openmeteo_nowcast", qv, lat, lon, now, prm, prm.nearby_nowcasts)
+        roads = self._nearby("road_event", qv, lat, lon, now, prm, prm.nearby_roads)
+        newest = {h.payload.get("area_desc"): h.event_id for h in nowcasts}
+        hits = [h for h in hits if h.source != "openmeteo_nowcast"
+                or newest.get(h.payload.get("area_desc"), h.event_id) == h.event_id]
+        have = {h.event_id for h in hits}
+        return hits + [h for h in nowcasts + roads if h.event_id not in have]
+
+    def _nearby(self, source: str, qv: list[float], lat: float, lon: float, now: datetime,
+                prm: RetrievalParams, n: int) -> list[Hit]:
+        if not n:
+            return []
+        flt = build_filter(now, prm.window_min, None, lat, lon, prm.radius_km, prm.clock_skew_s)
+        flt.must.append(models.FieldCondition(key="source", match=models.MatchValue(value=source)))
+        points = self.store.search(qv, flt, limit=100)
+        return nearest(rerank(points, now, replace(prm, k=len(points))), lat, lon, n) if points else []
