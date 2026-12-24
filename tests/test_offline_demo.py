@@ -18,7 +18,9 @@ _spec.loader.exec_module(_app)
 DemoHit = _app.DemoHit
 _structured_extractive_answer = _app._structured_extractive_answer
 assess_risk = _app.assess_risk
+build_map_dataframe_from_qdrant = _app.build_map_dataframe_from_qdrant
 check_live_qdrant = _app.check_live_qdrant
+fetch_active_qdrant_map_points = _app.fetch_active_qdrant_map_points
 fetch_recent_qdrant_points = _app.fetch_recent_qdrant_points
 filter_active_events = _app.filter_active_events
 replay_retrieve = _app.replay_retrieve
@@ -152,6 +154,22 @@ def test_qdrant_offline_returns_none_without_crashing():
     assert res is None or isinstance(res, dict)
     pts = fetch_recent_qdrant_points(limit=5)
     assert isinstance(pts, list)
+    map_pts = fetch_active_qdrant_map_points()
+    assert isinstance(map_pts, list)
+
+
+def test_build_map_dataframe_from_qdrant_keeps_active_and_skips_cancel_and_open_roads():
+    df = build_map_dataframe_from_qdrant([
+        {"event_id": "nws:ff1", "source": "nws_alert", "title": "Flood Warning", "severity": "Severe",
+         "message_type": "Alert", "location": {"lat": 28.98, "lon": -81.40}},
+        {"event_id": "nws:c1", "source": "nws_alert", "title": "Cancelled", "severity": "Severe",
+         "message_type": "Cancel", "location": {"lat": 28.90, "lon": -81.30}},
+        {"event_id": "road:open", "source": "road_event", "title": "Road (all-lanes-open)",
+         "vehicle_impact": "all-lanes-open", "location": {"lat": 28.54, "lon": -81.38}},
+        {"event_id": "road:closed", "source": "road_event", "title": "Road (some-lanes-closed)",
+         "vehicle_impact": "some-lanes-closed", "location": {"lat": 28.55, "lon": -81.39}},
+    ])
+    assert set(df["title"]) == {"Flood Warning", "Road (some-lanes-closed)"}
 
 
 def test_replay_retrieve_appends_nearest_nowcast_and_two_closest_roads():
@@ -221,3 +239,83 @@ def test_replay_retrieve_appends_nearest_nowcast_and_two_closest_roads():
     assert "openmeteo:orlando:new" in [h.event_id for h in hits]
     road_ids = [h.event_id for h in hits if h.source == "road_event"]
     assert road_ids == ["road:fdot:r0", "road:fdot:r1"]
+
+
+def test_replay_retrieve_does_not_match_hawaii_or_miami_for_orlando():
+    now = utcnow()
+    hawaii_surf = WeatherEvent(
+        event_id="nws:hi-surf-1",
+        source="nws_alert",
+        event_time=to_iso(now - timedelta(minutes=5)),
+        ingest_time=to_iso(now - timedelta(minutes=5)),
+        title="High Surf Warning for Central Oahu",
+        text="High Surf Warning for Central Oahu, Hawaii.",
+        valid_from=to_iso(now - timedelta(minutes=10)),
+        valid_until=to_iso(now + timedelta(hours=3)),
+        zones=["HIZ012"],
+        attrs={"alert_id": "hi-surf-1", "event": "High Surf Warning", "severity": "Severe", "area_desc": "Central Oahu"},
+    )
+    miami_nc = WeatherEvent(
+        event_id="openmeteo:miami:1",
+        source="openmeteo_nowcast",
+        event_time=to_iso(now - timedelta(minutes=2)),
+        ingest_time=to_iso(now - timedelta(minutes=2)),
+        title="Nowcast Miami, FL: clear sky",
+        text="15-minute nowcast for Miami, FL.",
+        valid_from=to_iso(now - timedelta(minutes=2)),
+        valid_until=to_iso(now + timedelta(hours=2)),
+        lat=25.7617,
+        lon=-80.1918,
+        attrs={"location_name": "Miami, FL", "hazard_flags": []},
+    )
+    orlando_nc = WeatherEvent(
+        event_id="openmeteo:orlando:1",
+        source="openmeteo_nowcast",
+        event_time=to_iso(now - timedelta(minutes=2)),
+        ingest_time=to_iso(now - timedelta(minutes=2)),
+        title="Nowcast Orlando, FL: heavy rain",
+        text="15-minute nowcast for Orlando, FL.",
+        valid_from=to_iso(now - timedelta(minutes=2)),
+        valid_until=to_iso(now + timedelta(hours=2)),
+        lat=28.5383,
+        lon=-81.3792,
+        attrs={"location_name": "Orlando, FL", "hazard_flags": ["heavy rain rates forecast"]},
+    )
+    volusia_zone_alert = WeatherEvent(
+        event_id="nws:fl-volusia-1",
+        source="nws_alert",
+        event_time=to_iso(now - timedelta(minutes=5)),
+        ingest_time=to_iso(now - timedelta(minutes=5)),
+        title="Flood Watch for Volusia County",
+        text="Flood Watch for Volusia County, FL.",
+        valid_from=to_iso(now - timedelta(minutes=10)),
+        valid_until=to_iso(now + timedelta(hours=3)),
+        zones=["FLZ141"],
+        attrs={"alert_id": "fl-volusia-1", "event": "Flood Watch", "severity": "Severe", "area_desc": "Coastal Volusia"},
+    )
+
+    hits = replay_retrieve(
+        "What is the likelihood of a flash flood in the next 30 minutes?",
+        [hawaii_surf, miami_nc, orlando_nc, volusia_zone_alert],
+        now=now,
+        lat=28.5383,
+        lon=-81.3792,
+        place_name="Central Florida (Orlando / Volusia, FL)",
+        k=5,
+        half_life_min=30.0,
+        w_sem=1.0,
+        w_rec=0.0,
+        w_sev=0.0,
+        radius_km=100.0,
+    )
+    ids = {h.event_id for h in hits}
+    assert "nws:hi-surf-1" not in ids
+    assert "openmeteo:miami:1" not in ids
+    assert "openmeteo:orlando:1" in ids
+    assert "nws:fl-volusia-1" in ids
+
+
+def test_sample_nowcast_file_includes_orlando():
+    sample = Path(__file__).resolve().parents[1] / "data" / "samples" / "openmeteo_nowcast_sample.jsonl"
+    evs = [WeatherEvent.from_json(line) for line in sample.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert any(e.attrs.get("location_id") == "orlando" for e in evs)
