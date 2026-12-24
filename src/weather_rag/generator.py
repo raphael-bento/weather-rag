@@ -51,7 +51,7 @@ def format_context(hits: list[Hit], now: datetime) -> str:
     lines = []
     for i, h in enumerate(hits, 1):
         p = h.payload
-        kind = "NWS alert" if h.source == "nws_alert" else "Nowcast"
+        kind = {"nws_alert": "NWS alert", "road_event": "Road report"}.get(h.source, "Nowcast")
         meta = [kind]
         if p.get("event"):
             meta.append(p["event"])

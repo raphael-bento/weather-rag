@@ -230,8 +230,10 @@ def run_aoi_qdrant(seed: int, k: int = 5) -> dict[str, Any]:
         "Is there a flash flood or heavy rain risk in the next 30 minutes?",
     ]
     configs = [
-        ("recency_default", RetrievalParams(k=k, w_sem=0.6, w_rec=0.3, w_sev=0.1, half_life_min=30.0)),
-        ("cosine_only", RetrievalParams(k=k, w_sem=0.9, w_rec=0.0, w_sev=0.1, half_life_min=30.0)),
+        ("recency_default", RetrievalParams(k=k, w_sem=0.6, w_rec=0.3, w_sev=0.1, half_life_min=30.0,
+                                            nearby_nowcasts=0, nearby_roads=0)),
+        ("cosine_only", RetrievalParams(k=k, w_sem=0.9, w_rec=0.0, w_sev=0.1, half_life_min=30.0,
+                                            nearby_nowcasts=0, nearby_roads=0)),
     ]
 
     rows: list[dict[str, Any]] = []
