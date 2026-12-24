@@ -15,6 +15,7 @@ Supports two modes:
 from __future__ import annotations
 
 import html
+import logging
 import math
 import re
 import sys
@@ -26,6 +27,8 @@ from pathlib import Path
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -215,7 +218,8 @@ def check_live_qdrant() -> dict | None:
         )[0]
         newest = newest_pts[0].payload if newest_pts else None
         return {"points": total, "counts": counts, "newest": newest, "collection": store.name}
-    except Exception:
+    except Exception as exc:  # noqa: BLE001
+        log.debug("Qdrant unavailable: %s", exc)
         return None
 
 
@@ -232,7 +236,8 @@ def fetch_recent_qdrant_points(limit: int = 120) -> list[dict]:
             order_by=models.OrderBy(key="event_time_ts", direction=models.Direction.DESC),
         )[0]
         return [p.payload for p in pts if p.payload]
-    except Exception:
+    except Exception as exc:  # noqa: BLE001
+        log.debug("Failed to scroll Qdrant points: %s", exc)
         return []
 
 
@@ -253,7 +258,8 @@ def load_jsonl_files(file_paths: tuple[str, ...]) -> list[WeatherEvent]:
                     if ev.event_id not in seen:
                         seen.add(ev.event_id)
                         events.append(ev)
-                except Exception:
+                except (ValueError, TypeError, KeyError) as exc:
+                    log.debug("Skipping malformed JSONL line in %s: %s", p.name, exc)
                     continue
     events.sort(key=lambda e: parse_iso(e.event_time), reverse=True)
     return events
@@ -273,8 +279,8 @@ def retime_to_now(events: list[WeatherEvent], now: datetime) -> list[WeatherEven
     for e in events:
         delta = (now - timedelta(minutes=1)) - newest_by_src[e.source]
 
-        def sh(s: str | None) -> str | None:
-            return to_iso(parse_iso(s) + delta) if s else None
+        def sh(s: str | None, shift: timedelta = delta) -> str | None:
+            return to_iso(parse_iso(s) + shift) if s else None
 
         out.append(
             WeatherEvent(
@@ -329,6 +335,8 @@ def filter_active_events(events: list[WeatherEvent], now: datetime,
             if e.valid_until and parse_iso(e.valid_until) < now:
                 continue
         elif e.source == "road_event":
+            if e.attrs.get("vehicle_impact") == "all-lanes-open" or "(all-lanes-open)" in (e.title or "").lower():
+                continue
             if e.valid_until and parse_iso(e.valid_until) < now:
                 continue
         elif e.source == "openmeteo_nowcast":
@@ -399,6 +407,9 @@ def replay_retrieve(
             "message_type": ev.attrs.get("message_type"),
             "area_desc": ev.attrs.get("area_desc") or ev.attrs.get("location_name"),
             "hazard_flags": ev.attrs.get("hazard_flags") or [],
+            "vehicle_impact": ev.attrs.get("vehicle_impact"),
+            "synthetic": ev.attrs.get("synthetic"),
+            "location": {"lat": ev.lat, "lon": ev.lon} if ev.lat is not None and ev.lon is not None else None,
         }
         hits.append(
             DemoHit(
@@ -418,7 +429,38 @@ def replay_retrieve(
         )
 
     hits.sort(key=lambda h: h.score, reverse=True)
-    return hits[:k]
+    top = hits[:k]
+    if lat is None or lon is None:
+        return top
+
+    # Mirror PR 12 (retriever.py): keep alert ranking unchanged, and append the nearest
+    # city's newest nowcast (1) and the 2 closest road closures when not already present.
+    def _dist(h: DemoHit, base_lat: float = lat, base_lon: float = lon) -> float:
+        loc = h.payload.get("location")
+        if not loc:
+            return float("inf")
+        return _haversine_km(base_lat, base_lon, float(loc["lat"]), float(loc["lon"]))
+
+    # Keep only the newest nowcast per location before picking the closest one.
+    newest_nc_by_area: dict[str | None, DemoHit] = {}
+    for h in hits:
+        if h.source == "openmeteo_nowcast" and h.payload.get("location"):
+            area = h.payload.get("area_desc")
+            prev = newest_nc_by_area.get(area)
+            if prev is None or h.payload["event_time_ts"] > prev.payload["event_time_ts"]:
+                newest_nc_by_area[area] = h
+    nearby_nowcasts = sorted(newest_nc_by_area.values(), key=_dist)[:1]
+
+    road_candidates = [h for h in hits if h.source == "road_event" and h.payload.get("location") and not _is_open_road(h)]
+    nearby_roads = sorted(road_candidates, key=_dist)[:2]
+
+    newest_ids = {h.payload.get("area_desc"): h.event_id for h in nearby_nowcasts}
+    top = [
+        h for h in top
+        if h.source != "openmeteo_nowcast" or newest_ids.get(h.payload.get("area_desc"), h.event_id) == h.event_id
+    ]
+    have = {h.event_id for h in top}
+    return top + [h for h in nearby_nowcasts + nearby_roads if h.event_id not in have]
 
 
 def _extract_precautions(hits: list) -> list[str]:
@@ -442,6 +484,23 @@ def _extract_nowcast_summary(text: str) -> str:
     if "Per 15-min step:" in body:
         body = body.split("Per 15-min step:", 1)[0].strip()
     return body
+
+
+def _is_test_probe(hit) -> bool:
+    p = hit.payload or {}
+    return (
+        bool(p.get("synthetic"))
+        or (hit.event_id or "").startswith("nws:test-probe-")
+        or (hit.title or "").upper().startswith("TEST PROBE")
+    )
+
+
+def _is_open_road(hit) -> bool:
+    p = hit.payload or {}
+    return (
+        p.get("vehicle_impact") == "all-lanes-open"
+        or "(all-lanes-open)" in (hit.title or "").lower()
+    )
 
 
 def _structured_extractive_answer(hits: list, now: datetime, place: str | None) -> DemoAnswer:
@@ -469,7 +528,8 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
         if h.source == "nws_alert":
             alerts.append((i, h))
         elif h.source == "road_event":
-            roads.append((i, h))
+            if not _is_open_road(h):
+                roads.append((i, h))
         elif h.source == "openmeteo_nowcast":
             nowcasts.append((i, h))
 
@@ -481,12 +541,20 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
 
     if alerts:
         lines.append("- **Active Weather Alerts:**")
-        for i, h in alerts[:3]:
+        shown_alerts = list(alerts[:3])
+        shown_ids = {h.event_id for _, h in shown_alerts}
+        for pair in alerts[3:]:
+            if _is_test_probe(pair[1]) and pair[1].event_id not in shown_ids:
+                shown_alerts.append(pair)
+        for i, h in shown_alerts:
             sev = h.payload.get("severity") or "Info"
-            ev_name = h.payload.get("event") or h.title
-            area = h.payload.get("area_desc")
-            area_str = f" — {area}" if area and area.lower() not in ev_name.lower() else ""
-            lines.append(f"  - **{ev_name}** ({sev}, {_format_age(h.age_s)}){area_str} [{i}]")
+            if _is_test_probe(h):
+                lines.append(f"  - **[TEST] {h.title}** ({sev}, {_format_age(h.age_s)}) [{i}]")
+            else:
+                ev_name = h.payload.get("event") or h.title
+                area = h.payload.get("area_desc")
+                area_str = f" — {area}" if area and area.lower() not in ev_name.lower() else ""
+                lines.append(f"  - **{ev_name}** ({sev}, {_format_age(h.age_s)}){area_str} [{i}]")
     else:
         lines.append("- **Active Weather Alerts:** None currently active in this search area.")
 
@@ -513,19 +581,33 @@ def generate_advisory(question: str, hits: list, now: datetime, place: str | Non
         try:
             from weather_rag.generator import generate
             return generate(question, hits, now, place=place, backend="anthropic")
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            log.debug("Anthropic backend unavailable, falling back to extractive: %s", exc)
     return _structured_extractive_answer(hits, now, place)
 
 
 def assess_risk(hits: list) -> tuple[str, str]:
     """Return (label, css_class) derived strictly from retrieved evidence."""
-    sevs = {(h.payload.get("severity") or "") for h in hits if h.source == "nws_alert"}
+    real_sevs = {(h.payload.get("severity") or "") for h in hits if h.source == "nws_alert" and not _is_test_probe(h)}
+    test_sevs = {(h.payload.get("severity") or "") for h in hits if h.source == "nws_alert" and _is_test_probe(h)}
+    has_test = bool(test_sevs)
     flags = [f for h in hits for f in (h.payload.get("hazard_flags") or [])]
-    if "Extreme" in sevs or "Severe" in sevs or any("flash flood" in f.lower() for f in flags):
+    has_road_closure = any(h.source == "road_event" and not _is_open_road(h) for h in hits)
+
+    real_high = "Extreme" in real_sevs or "Severe" in real_sevs or any("flash flood" in f.lower() for f in flags)
+    test_high = "Extreme" in test_sevs or "Severe" in test_sevs
+
+    if real_high and has_test:
+        return "High Hazard Risk — Active Severe Alert (includes TEST probe)", "risk-high"
+    if real_high:
         return "High Hazard Risk — Active Severe Alert", "risk-high"
-    if "Moderate" in sevs or flags or any(h.source == "road_event" for h in hits):
-        return "Moderate Advisory / Active Road Impact", "risk-moderate"
+    if test_high:
+        return "TEST — Synthetic Severe Alert Probe Active", "risk-high"
+    if "Moderate" in real_sevs or flags or has_road_closure:
+        suffix = " (includes TEST probe)" if has_test else ""
+        return f"Moderate Advisory / Active Road Impact{suffix}", "risk-moderate"
+    if has_test:
+        return "TEST — Synthetic Alert Probe Active", "risk-moderate"
     return "Low Hazard Risk — No Severe Alerts Retrieved", "risk-low"
 
 
@@ -542,6 +624,8 @@ def build_map_dataframe_from_qdrant(payloads: list[dict]) -> pd.DataFrame:
         seen_ids.add(eid)
         src = p.get("source") or "nws_alert"
         if src == "road_event":
+            if p.get("vehicle_impact") == "all-lanes-open" or "(all-lanes-open)" in (p.get("title") or "").lower():
+                continue
             cat, radius = "Road", 9000
         elif src == "openmeteo_nowcast":
             cat, radius = "Nowcast", 12000
@@ -689,13 +773,19 @@ def render_hits_list(hits: list, key_prefix: str = "") -> None:
 
 def inject_live_kafka_canary(place_name: str, lat: float, lon: float) -> dict:
     """Publish a real synthetic canary alert to Kafka and time until Qdrant retrieves it."""
+    import importlib.util
     import random
+
     from weather_rag import geo
     from weather_rag.kafka_io import EventProducer
     from weather_rag.retriever import RetrievalParams, Retriever
 
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from freshness_canary import answer_mentions_probe, build_canary_event
+    spec = importlib.util.spec_from_file_location("freshness_canary", ROOT / "scripts" / "freshness_canary.py")
+    assert spec is not None and spec.loader is not None
+    fc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fc)
+    answer_mentions_probe = fc.answer_mentions_probe
+    build_canary_event = fc.build_canary_event
 
     zones = geo.zones_for_point(lat, lon)
     token = f"LIVE-{random.randint(1000, 9999)}"
@@ -815,13 +905,33 @@ def main() -> None:
 
         st.divider()
         st.subheader("Freshness Priority")
-        half_life_min = st.slider("Freshness decay half-life (min)", min_value=5, max_value=120, value=30, step=5)
-        w_rec = st.slider("Freshness weight", min_value=0.0, max_value=0.8, value=0.3, step=0.05)
-        w_sev = 0.1
+        half_life_min = st.slider(
+            "Freshness decay half-life (min)",
+            min_value=5,
+            max_value=120,
+            value=round(settings.recency_half_life_min),
+            step=5,
+        )
+        w_rec = st.slider(
+            "Freshness weight",
+            min_value=0.0,
+            max_value=0.8,
+            value=float(settings.w_recency),
+            step=0.05,
+        )
+        w_sev = float(settings.w_severity)
         w_sem = round(max(0.0, 1.0 - w_rec - w_sev), 2)
-        st.caption(f"Ranking mix: `{int(w_sem * 100)}%` text match + `{int(w_rec * 100)}%` freshness + `{int(w_sev * 100)}%` severity")
+        st.caption(
+            f"Ranking mix (default from config.py: `100%/0%/0%`): "
+            f"`{round(w_sem * 100)}%` text match + `{round(w_rec * 100)}%` freshness + `{round(w_sev * 100)}%` severity"
+        )
         top_k = st.slider("Number of sources to retrieve", min_value=3, max_value=10, value=5)
-        compare_no_recency = st.checkbox("Compare: With Freshness vs. Without Freshness", value=True)
+        compare_label = (
+            "Compare: Default (Similarity Only) vs. Recency-Boosted (30%)"
+            if w_rec == 0.0
+            else "Compare: With Freshness vs. Similarity Only (0%)"
+        )
+        compare_alt = st.checkbox(compare_label, value=True)
 
         st.divider()
         st.subheader("Answer Mode")
@@ -890,27 +1000,29 @@ def main() -> None:
         if ask_clicked or question.strip():
             query_now = utcnow()
             t0 = time.perf_counter()
+            alt_w_rec = 0.3 if w_rec == 0.0 else 0.0
+            alt_w_sem = round(max(0.0, 1.0 - alt_w_rec - w_sev), 2)
             if mode == "Live Kafka + Qdrant" and live_qdrant:
                 from weather_rag.retriever import RetrievalParams, Retriever
                 retriever = Retriever()
                 prm_main = RetrievalParams(k=top_k, radius_km=float(radius_km), half_life_min=float(half_life_min), w_sem=w_sem, w_rec=w_rec, w_sev=w_sev)
                 hits_main = retriever.retrieve(question, lat=lat, lon=lon, now=query_now, params=prm_main)
                 ret_ms = (time.perf_counter() - t0) * 1000
-                hits_norec = []
-                if compare_no_recency:
-                    prm_nr = RetrievalParams(k=top_k, radius_km=float(radius_km), half_life_min=float(half_life_min), w_sem=0.9, w_rec=0.0, w_sev=0.1)
-                    hits_norec = retriever.retrieve(question, lat=lat, lon=lon, now=query_now, params=prm_nr)
+                hits_alt = []
+                if compare_alt:
+                    prm_alt = RetrievalParams(k=top_k, radius_km=float(radius_km), half_life_min=float(half_life_min), w_sem=alt_w_sem, w_rec=alt_w_rec, w_sev=w_sev)
+                    hits_alt = retriever.retrieve(question, lat=lat, lon=lon, now=query_now, params=prm_alt)
             else:
                 hits_main = replay_retrieve(
                     question, all_replay_events, query_now, lat, lon, place_name,
                     k=top_k, half_life_min=float(half_life_min), w_sem=w_sem, w_rec=w_rec, w_sev=w_sev, radius_km=float(radius_km),
                 )
                 ret_ms = (time.perf_counter() - t0) * 1000
-                hits_norec = []
-                if compare_no_recency:
-                    hits_norec = replay_retrieve(
+                hits_alt = []
+                if compare_alt:
+                    hits_alt = replay_retrieve(
                         question, all_replay_events, query_now, lat, lon, place_name,
-                        k=top_k, half_life_min=float(half_life_min), w_sem=0.9, w_rec=0.0, w_sev=0.1, radius_km=float(radius_km),
+                        k=top_k, half_life_min=float(half_life_min), w_sem=alt_w_sem, w_rec=alt_w_rec, w_sev=w_sev, radius_km=float(radius_km),
                     )
 
             ans = generate_advisory(question, hits_main, query_now, place_name, backend=backend)
@@ -933,16 +1045,26 @@ def main() -> None:
             newest_main = min((h.age_s for h in hits_main), default=None)
             k4.metric("Freshest Source Age", _format_age(newest_main) if newest_main is not None else "n/a")
 
-            if compare_no_recency:
+            if compare_alt:
                 c_left, c_right = st.columns(2, gap="medium")
                 with c_left:
                     mean_main = (sum(h.age_s for h in hits_main) / len(hits_main) / 60.0) if hits_main else 0.0
-                    st.markdown(f"#### Our System — Prioritizes Fresh Data (avg age `{mean_main:.1f} min`)")
+                    left_title = (
+                        f"Default Ranking — Similarity Only (avg age `{mean_main:.1f} min`)"
+                        if w_rec == 0.0
+                        else f"Recency-Weighted — {round(w_rec * 100)}% Freshness (avg age `{mean_main:.1f} min`)"
+                    )
+                    st.markdown(f"#### {left_title}")
                     render_hits_list(hits_main, key_prefix="main")
                 with c_right:
-                    mean_nr = (sum(h.age_s for h in hits_norec) / len(hits_norec) / 60.0) if hits_norec else 0.0
-                    st.markdown(f"#### Standard RAG — Ignores Time (avg age `{mean_nr:.1f} min`)")
-                    render_hits_list(hits_norec, key_prefix="norec")
+                    mean_alt = (sum(h.age_s for h in hits_alt) / len(hits_alt) / 60.0) if hits_alt else 0.0
+                    right_title = (
+                        f"Recency-Boosted — 30% Freshness (avg age `{mean_alt:.1f} min`)"
+                        if alt_w_rec > 0.0
+                        else f"Similarity Only — Ignores Time (avg age `{mean_alt:.1f} min`)"
+                    )
+                    st.markdown(f"#### {right_title}")
+                    render_hits_list(hits_alt, key_prefix="norec")
             else:
                 st.markdown("#### Sources Used for This Answer")
                 render_hits_list(hits_main, key_prefix="main")
@@ -1008,10 +1130,11 @@ def main() -> None:
                         f"Switch to **Advisory Console & Map** to see it jump to rank #1."
                     )
 
-            if st.session_state["injected_events"]:
-                if st.button("Clear injected replay probes", use_container_width=True):
-                    st.session_state["injected_events"] = []
-                    st.rerun()
+            if st.session_state["injected_events"] and st.button(
+                "Clear injected replay probes", use_container_width=True
+            ):
+                st.session_state["injected_events"] = []
+                st.rerun()
 
         with col_rep:
             if mode == "Live Kafka + Qdrant" and live_qdrant:

@@ -1,17 +1,27 @@
 """Unit tests verifying offline demo filtering drops expired and replaced alerts."""
 from __future__ import annotations
 
+import importlib.util
 import sys
 from datetime import timedelta
 from pathlib import Path
 
 from weather_rag.schema import WeatherEvent, to_iso, utcnow
 
-APP_DIR = Path(__file__).resolve().parents[1] / "app"
-if str(APP_DIR) not in sys.path:
-    sys.path.insert(0, str(APP_DIR))
+APP_PATH = Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py"
+_spec = importlib.util.spec_from_file_location("streamlit_app", APP_PATH)
+assert _spec is not None and _spec.loader is not None
+_app = importlib.util.module_from_spec(_spec)
+sys.modules["streamlit_app"] = _app
+_spec.loader.exec_module(_app)
 
-from streamlit_app import filter_active_events
+DemoHit = _app.DemoHit
+_structured_extractive_answer = _app._structured_extractive_answer
+assess_risk = _app.assess_risk
+check_live_qdrant = _app.check_live_qdrant
+fetch_recent_qdrant_points = _app.fetch_recent_qdrant_points
+filter_active_events = _app.filter_active_events
+replay_retrieve = _app.replay_retrieve
 
 
 def _alert(alert_id: str, event_dt, valid_until_dt, msg_type: str = "Alert",
@@ -63,3 +73,151 @@ def test_filter_active_events_drops_expired_replaced_and_ended():
     )
     kept_ids = {e.attrs["alert_id"] for e in out}
     assert kept_ids == {"active-1", "new-2"}
+
+
+def test_test_probe_shown_in_banner_and_answer_with_code():
+    now = utcnow()
+    token = "LIVE-9403"
+    probe_hit = DemoHit(
+        text="TEST PROBE body",
+        title=f"TEST PROBE Flash Flood Warning [{token}] for Orlando, FL",
+        source="nws_alert",
+        event_id=f"nws:test-probe-{token}-0",
+        event_time=to_iso(now),
+        valid_until=to_iso(now + timedelta(minutes=30)),
+        age_s=1.0,
+        cosine=0.9,
+        recency=1.0,
+        severity=0.75,
+        score=0.9,
+        payload={"event": "Flash Flood Warning", "severity": "Severe", "area_desc": "Orlando, FL", "synthetic": True},
+    )
+    banner, cls = assess_risk([probe_hit])
+    assert "TEST" in banner and cls == "risk-high"
+
+    ans = _structured_extractive_answer([probe_hit], now=now, place="Orlando, FL")
+    assert "TEST" in ans.text
+    assert token in ans.text
+
+
+def test_all_lanes_open_roads_excluded_from_closures():
+    now = utcnow()
+    open_road_ev = WeatherEvent(
+        event_id="road:fdot_wzdx:open-1",
+        source="road_event",
+        event_time=to_iso(now),
+        ingest_time=to_iso(now),
+        title="Road work-zone (all-lanes-open) on I4 (eastbound)",
+        text="All lanes open on I4.",
+        valid_from=to_iso(now - timedelta(hours=1)),
+        valid_until=to_iso(now + timedelta(hours=5)),
+        attrs={"vehicle_impact": "all-lanes-open", "severity": "Minor"},
+    )
+    closed_road_ev = WeatherEvent(
+        event_id="road:fdot_wzdx:closed-1",
+        source="road_event",
+        event_time=to_iso(now),
+        ingest_time=to_iso(now),
+        title="Road work-zone (some-lanes-closed) on SR-60 (eastbound)",
+        text="Some lanes closed on SR-60.",
+        valid_from=to_iso(now - timedelta(hours=1)),
+        valid_until=to_iso(now + timedelta(hours=5)),
+        attrs={"vehicle_impact": "some-lanes-closed", "severity": "Moderate"},
+    )
+    active = filter_active_events([open_road_ev, closed_road_ev], now=now)
+    assert [e.event_id for e in active] == ["road:fdot_wzdx:closed-1"]
+
+    open_hit = DemoHit(
+        text="All lanes open on I4.",
+        title=open_road_ev.title,
+        source="road_event",
+        event_id=open_road_ev.event_id,
+        event_time=open_road_ev.event_time,
+        valid_until=open_road_ev.valid_until,
+        age_s=60.0,
+        cosine=0.8,
+        recency=0.9,
+        severity=0.25,
+        score=0.8,
+        payload={"vehicle_impact": "all-lanes-open", "severity": "Minor"},
+    )
+    ans = _structured_extractive_answer([open_hit], now=now, place="Orlando, FL")
+    assert "all-lanes-open" not in ans.text
+    assert "None reported nearby" in ans.text
+
+
+def test_qdrant_offline_returns_none_without_crashing():
+    # With Docker/Qdrant stopped (or unreachable), helpers must cleanly fall back.
+    res = check_live_qdrant()
+    assert res is None or isinstance(res, dict)
+    pts = fetch_recent_qdrant_points(limit=5)
+    assert isinstance(pts, list)
+
+
+def test_replay_retrieve_appends_nearest_nowcast_and_two_closest_roads():
+    now = utcnow()
+    # 3 high-scoring flash flood alerts fill k=2, pushing out nowcast and roads from top-k
+    alerts = [
+        WeatherEvent(
+            event_id=f"nws:ff-{i}",
+            source="nws_alert",
+            event_time=to_iso(now - timedelta(minutes=5 + i)),
+            ingest_time=to_iso(now - timedelta(minutes=5 + i)),
+            title=f"Flash Flood Warning {i} for Orlando, FL",
+            text="Flash flood warning heavy rain flooding imminent in Orlando.",
+            valid_from=to_iso(now - timedelta(minutes=10)),
+            valid_until=to_iso(now + timedelta(hours=2)),
+            lat=28.54,
+            lon=-81.38,
+            attrs={"alert_id": f"ff-{i}", "event": "Flash Flood Warning", "severity": "Severe", "area_desc": "Orlando, FL"},
+        )
+        for i in range(3)
+    ]
+    nowcast_near = WeatherEvent(
+        event_id="openmeteo:orlando:new",
+        source="openmeteo_nowcast",
+        event_time=to_iso(now - timedelta(minutes=2)),
+        ingest_time=to_iso(now - timedelta(minutes=2)),
+        title="Nowcast Orlando, FL: dry",
+        text="15-minute nowcast for Orlando. Precipitation next 30 min: 0.0 mm.",
+        valid_from=to_iso(now - timedelta(minutes=2)),
+        valid_until=to_iso(now + timedelta(hours=2)),
+        lat=28.5383,
+        lon=-81.3792,
+        attrs={"location_name": "Orlando, FL", "hazard_flags": []},
+    )
+    roads = [
+        WeatherEvent(
+            event_id=f"road:fdot:r{i}",
+            source="road_event",
+            event_time=to_iso(now - timedelta(minutes=10)),
+            ingest_time=to_iso(now - timedelta(minutes=10)),
+            title=f"Road work-zone (some-lanes-closed) on SR-{i} (eastbound)",
+            text=f"Lane closed on SR-{i}.",
+            valid_from=to_iso(now - timedelta(hours=1)),
+            valid_until=to_iso(now + timedelta(hours=5)),
+            lat=28.54 + i * 0.05,
+            lon=-81.38,
+            attrs={"vehicle_impact": "some-lanes-closed", "severity": "Moderate", "area_desc": f"SR-{i}"},
+        )
+        for i in range(3)
+    ]
+    hits = replay_retrieve(
+        "flash flood warning Orlando",
+        alerts + [nowcast_near] + roads,
+        now=now,
+        lat=28.5383,
+        lon=-81.3792,
+        place_name="Orlando, FL",
+        k=2,
+        half_life_min=30.0,
+        w_sem=1.0,
+        w_rec=0.0,
+        w_sev=0.0,
+        radius_km=100.0,
+    )
+    # First 2 stay the ranked alerts; appended: 1 nearest nowcast + 2 closest roads
+    assert [h.source for h in hits[:2]] == ["nws_alert", "nws_alert"]
+    assert "openmeteo:orlando:new" in [h.event_id for h in hits]
+    road_ids = [h.event_id for h in hits if h.source == "road_event"]
+    assert road_ids == ["road:fdot:r0", "road:fdot:r1"]

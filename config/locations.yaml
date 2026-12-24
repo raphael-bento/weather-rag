@@ -6,6 +6,7 @@ locations:
   - {id: houston,       name: "Houston, TX",        lat: 29.7604, lon: -95.3698}
   - {id: new_orleans,   name: "New Orleans, LA",    lat: 29.9511, lon: -90.0715}
   - {id: miami,         name: "Miami, FL",          lat: 25.7617, lon: -80.1918}
+  - {id: orlando,       name: "Orlando, FL",        lat: 28.5383, lon: -81.3792}
   - {id: tallahassee,   name: "Tallahassee, FL",    lat: 30.4383, lon: -84.2807}
   - {id: atlanta,       name: "Atlanta, GA",        lat: 33.7490, lon: -84.3880}
   - {id: nashville,     name: "Nashville, TN",      lat: 36.1627, lon: -86.7816}
