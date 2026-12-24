@@ -223,6 +223,44 @@ def check_live_qdrant() -> dict | None:
         return None
 
 
+def fetch_active_qdrant_map_points(now: datetime | None = None) -> list[dict]:
+    """Scroll every currently active event (chunk 0) from Qdrant for the live map.
+
+    Uses `retriever.build_filter` so expired, superseded, and Past/ended alerts are
+    excluded while older still-active warnings (beyond the newest 500 chunks) are
+    always included.
+    """
+    try:
+        from qdrant_client import models
+        from weather_rag.retriever import build_filter
+        from weather_rag.vector_store import VectorStore
+
+        store = VectorStore()
+        flt = build_filter(now or utcnow(), window_min=60.0, zones=None, lat=None, lon=None, radius_km=0.0)
+        flt.must.append(models.FieldCondition(key="chunk_index", match=models.MatchValue(value=0)))
+        fields = [
+            "event_id", "source", "title", "severity", "area_desc",
+            "event_time", "location", "vehicle_impact", "message_type",
+        ]
+        out: list[dict] = []
+        offset = None
+        while True:
+            pts, offset = store.c.scroll(
+                store.name,
+                scroll_filter=flt,
+                limit=500,
+                offset=offset,
+                with_payload=fields,
+            )
+            out.extend(p.payload for p in pts if p.payload)
+            if offset is None:
+                break
+        return out
+    except Exception as exc:  # noqa: BLE001
+        log.debug("Failed to scroll active Qdrant map points: %s", exc)
+        return []
+
+
 def fetch_recent_qdrant_points(limit: int = 120) -> list[dict]:
     try:
         from qdrant_client import models
@@ -630,6 +668,8 @@ def build_map_dataframe_from_qdrant(payloads: list[dict]) -> pd.DataFrame:
         elif src == "openmeteo_nowcast":
             cat, radius = "Nowcast", 12000
         else:
+            if p.get("message_type") == "Cancel":
+                continue
             cat = p.get("severity") or "Unknown"
             radius = 22000 if cat in ("Extreme", "Severe") else 14000
         rows.append(
@@ -978,7 +1018,7 @@ def main() -> None:
         with map_col:
             st.markdown("#### Live Weather Alerts & Road Closures Map")
             if mode == "Live Kafka + Qdrant" and live_qdrant:
-                live_pts = fetch_recent_qdrant_points(limit=500)
+                live_pts = fetch_active_qdrant_map_points(now=now)
                 map_df = build_map_dataframe_from_qdrant(live_pts)
             else:
                 map_df = build_map_dataframe(all_replay_events)

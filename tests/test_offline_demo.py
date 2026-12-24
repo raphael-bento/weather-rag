@@ -18,7 +18,9 @@ _spec.loader.exec_module(_app)
 DemoHit = _app.DemoHit
 _structured_extractive_answer = _app._structured_extractive_answer
 assess_risk = _app.assess_risk
+build_map_dataframe_from_qdrant = _app.build_map_dataframe_from_qdrant
 check_live_qdrant = _app.check_live_qdrant
+fetch_active_qdrant_map_points = _app.fetch_active_qdrant_map_points
 fetch_recent_qdrant_points = _app.fetch_recent_qdrant_points
 filter_active_events = _app.filter_active_events
 replay_retrieve = _app.replay_retrieve
@@ -152,6 +154,22 @@ def test_qdrant_offline_returns_none_without_crashing():
     assert res is None or isinstance(res, dict)
     pts = fetch_recent_qdrant_points(limit=5)
     assert isinstance(pts, list)
+    map_pts = fetch_active_qdrant_map_points()
+    assert isinstance(map_pts, list)
+
+
+def test_build_map_dataframe_from_qdrant_keeps_active_and_skips_cancel_and_open_roads():
+    df = build_map_dataframe_from_qdrant([
+        {"event_id": "nws:ff1", "source": "nws_alert", "title": "Flood Warning", "severity": "Severe",
+         "message_type": "Alert", "location": {"lat": 28.98, "lon": -81.40}},
+        {"event_id": "nws:c1", "source": "nws_alert", "title": "Cancelled", "severity": "Severe",
+         "message_type": "Cancel", "location": {"lat": 28.90, "lon": -81.30}},
+        {"event_id": "road:open", "source": "road_event", "title": "Road (all-lanes-open)",
+         "vehicle_impact": "all-lanes-open", "location": {"lat": 28.54, "lon": -81.38}},
+        {"event_id": "road:closed", "source": "road_event", "title": "Road (some-lanes-closed)",
+         "vehicle_impact": "some-lanes-closed", "location": {"lat": 28.55, "lon": -81.39}},
+    ])
+    assert set(df["title"]) == {"Flood Warning", "Road (some-lanes-closed)"}
 
 
 def test_replay_retrieve_appends_nearest_nowcast_and_two_closest_roads():
