@@ -44,6 +44,31 @@ def test_wzdx_new_events_dedup():
     assert len(first) == 1 and again == []
 
 
+def test_wzdx_new_events_skips_all_lanes_open():
+    open_feat = {
+        "id": "open-999",
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [-81.38, 28.54]},
+        "properties": {
+            "vehicle_impact": "all-lanes-open",
+            "core_details": {
+                "road_names": ["I4"],
+                "direction": "eastbound",
+                "update_date": "2026-12-23T21:00:00Z",
+            },
+        },
+    }
+    evs = list(roads.new_events([open_feat, SAMPLE_WZDX_FEATURE], utcnow(), set()))
+    assert len(evs) == 1
+    assert evs[0].attrs["vehicle_impact"] == "all-lanes-closed"
+
+
+def test_orlando_in_locations_yaml():
+    from weather_rag.config import load_locations
+    ids = {loc.id for loc in load_locations()}
+    assert "orlando" in ids
+
+
 def test_openmeteo_threshold_sources_documented():
     for key in ("heavy_rain_mm_per_15min", "flash_flood_mm_per_30min", "damaging_gust_kmh"):
         assert key in openmeteo.THRESHOLD_SOURCES

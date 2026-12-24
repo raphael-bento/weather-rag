@@ -143,11 +143,18 @@ def feature_to_event(feature: dict[str, Any], ingest_time: datetime,
 
 
 def new_events(features: list[dict[str, Any]], ingest_time: datetime, seen: set[str],
-               feed_name: str = "fdot_wzdx") -> Iterator[WeatherEvent]:
-    """Yield road events not seen before (keyed by feature id + update_date)."""
+               feed_name: str = "fdot_wzdx", closures_only: bool = True) -> Iterator[WeatherEvent]:
+    """Yield road events not seen before (keyed by feature id + update_date).
+
+    When `closures_only` is True (default), features with `vehicle_impact == "all-lanes-open"`
+    are skipped so open roadways are not indexed or reported as road closures.
+    """
     for f in features:
+        props = f.get("properties") or {}
+        if closures_only and props.get("vehicle_impact") == "all-lanes-open":
+            continue
         fid = str(f.get("id") or "")
-        upd = (f.get("properties") or {}).get("core_details", {}).get("update_date") or ""
+        upd = (props.get("core_details") or {}).get("update_date") or ""
         sig = f"{fid}|{upd}"
         if not fid or sig in seen:
             continue

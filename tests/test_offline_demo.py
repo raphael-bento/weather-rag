@@ -11,7 +11,7 @@ APP_DIR = Path(__file__).resolve().parents[1] / "app"
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
-from streamlit_app import filter_active_events
+from streamlit_app import DemoHit, _structured_extractive_answer, assess_risk, filter_active_events
 
 
 def _alert(alert_id: str, event_dt, valid_until_dt, msg_type: str = "Alert",
@@ -63,3 +63,74 @@ def test_filter_active_events_drops_expired_replaced_and_ended():
     )
     kept_ids = {e.attrs["alert_id"] for e in out}
     assert kept_ids == {"active-1", "new-2"}
+
+
+def test_test_probe_shown_in_banner_and_answer_with_code():
+    now = utcnow()
+    token = "LIVE-9403"
+    probe_hit = DemoHit(
+        text="TEST PROBE body",
+        title=f"TEST PROBE Flash Flood Warning [{token}] for Orlando, FL",
+        source="nws_alert",
+        event_id=f"nws:test-probe-{token}-0",
+        event_time=to_iso(now),
+        valid_until=to_iso(now + timedelta(minutes=30)),
+        age_s=1.0,
+        cosine=0.9,
+        recency=1.0,
+        severity=0.75,
+        score=0.9,
+        payload={"event": "Flash Flood Warning", "severity": "Severe", "area_desc": "Orlando, FL", "synthetic": True},
+    )
+    banner, cls = assess_risk([probe_hit])
+    assert "TEST" in banner and cls == "risk-high"
+
+    ans = _structured_extractive_answer([probe_hit], now=now, place="Orlando, FL")
+    assert "TEST" in ans.text
+    assert token in ans.text
+
+
+def test_all_lanes_open_roads_excluded_from_closures():
+    now = utcnow()
+    open_road_ev = WeatherEvent(
+        event_id="road:fdot_wzdx:open-1",
+        source="road_event",
+        event_time=to_iso(now),
+        ingest_time=to_iso(now),
+        title="Road work-zone (all-lanes-open) on I4 (eastbound)",
+        text="All lanes open on I4.",
+        valid_from=to_iso(now - timedelta(hours=1)),
+        valid_until=to_iso(now + timedelta(hours=5)),
+        attrs={"vehicle_impact": "all-lanes-open", "severity": "Minor"},
+    )
+    closed_road_ev = WeatherEvent(
+        event_id="road:fdot_wzdx:closed-1",
+        source="road_event",
+        event_time=to_iso(now),
+        ingest_time=to_iso(now),
+        title="Road work-zone (some-lanes-closed) on SR-60 (eastbound)",
+        text="Some lanes closed on SR-60.",
+        valid_from=to_iso(now - timedelta(hours=1)),
+        valid_until=to_iso(now + timedelta(hours=5)),
+        attrs={"vehicle_impact": "some-lanes-closed", "severity": "Moderate"},
+    )
+    active = filter_active_events([open_road_ev, closed_road_ev], now=now)
+    assert [e.event_id for e in active] == ["road:fdot_wzdx:closed-1"]
+
+    open_hit = DemoHit(
+        text="All lanes open on I4.",
+        title=open_road_ev.title,
+        source="road_event",
+        event_id=open_road_ev.event_id,
+        event_time=open_road_ev.event_time,
+        valid_until=open_road_ev.valid_until,
+        age_s=60.0,
+        cosine=0.8,
+        recency=0.9,
+        severity=0.25,
+        score=0.8,
+        payload={"vehicle_impact": "all-lanes-open", "severity": "Minor"},
+    )
+    ans = _structured_extractive_answer([open_hit], now=now, place="Orlando, FL")
+    assert "all-lanes-open" not in ans.text
+    assert "None reported nearby" in ans.text
