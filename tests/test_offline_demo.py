@@ -319,3 +319,25 @@ def test_sample_nowcast_file_includes_orlando():
     sample = Path(__file__).resolve().parents[1] / "data" / "samples" / "openmeteo_nowcast_sample.jsonl"
     evs = [WeatherEvent.from_json(line) for line in sample.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert any(e.attrs.get("location_id") == "orlando" for e in evs)
+
+
+def test_real_severe_alert_banner_says_active_severe_alert_nearby():
+    now = utcnow()
+    river_flood = DemoHit(
+        text="Flood Warning for river basin.",
+        title="Flood Warning for Seminole, FL",
+        source="nws_alert",
+        event_id="nws:river-1",
+        event_time=to_iso(now),
+        valid_until=to_iso(now + timedelta(hours=3)),
+        age_s=60.0,
+        cosine=0.85,
+        recency=0.95,
+        severity=0.75,
+        score=0.85,
+        payload={"event": "Flood Warning", "severity": "Severe", "area_desc": "Seminole, FL"},
+    )
+    banner, cls = assess_risk([river_flood])
+    assert banner == "Active Severe Alert Nearby"
+    assert cls == "risk-high"
+    assert "HIGH HAZARD RISK" not in banner.upper()
