@@ -435,11 +435,11 @@ def replay_retrieve(
 
     # Mirror PR 12 (retriever.py): keep alert ranking unchanged, and append the nearest
     # city's newest nowcast (1) and the 2 closest road closures when not already present.
-    def _dist(h: DemoHit) -> float:
+    def _dist(h: DemoHit, base_lat: float = lat, base_lon: float = lon) -> float:
         loc = h.payload.get("location")
         if not loc:
             return float("inf")
-        return _haversine_km(lat, lon, float(loc["lat"]), float(loc["lon"]))
+        return _haversine_km(base_lat, base_lon, float(loc["lat"]), float(loc["lon"]))
 
     # Keep only the newest nowcast per location before picking the closest one.
     newest_nc_by_area: dict[str | None, DemoHit] = {}
@@ -773,14 +773,19 @@ def render_hits_list(hits: list, key_prefix: str = "") -> None:
 
 def inject_live_kafka_canary(place_name: str, lat: float, lon: float) -> dict:
     """Publish a real synthetic canary alert to Kafka and time until Qdrant retrieves it."""
+    import importlib.util
     import random
 
     from weather_rag import geo
     from weather_rag.kafka_io import EventProducer
     from weather_rag.retriever import RetrievalParams, Retriever
 
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from freshness_canary import answer_mentions_probe, build_canary_event
+    spec = importlib.util.spec_from_file_location("freshness_canary", ROOT / "scripts" / "freshness_canary.py")
+    assert spec is not None and spec.loader is not None
+    fc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fc)
+    answer_mentions_probe = fc.answer_mentions_probe
+    build_canary_event = fc.build_canary_event
 
     zones = geo.zones_for_point(lat, lon)
     token = f"LIVE-{random.randint(1000, 9999)}"
