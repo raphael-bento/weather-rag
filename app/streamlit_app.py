@@ -218,7 +218,7 @@ def check_live_qdrant() -> dict | None:
         )[0]
         newest = newest_pts[0].payload if newest_pts else None
         return {"points": total, "counts": counts, "newest": newest, "collection": store.name}
-    except (OSError, RuntimeError, ValueError, ImportError) as exc:
+    except Exception as exc:  # noqa: BLE001
         log.debug("Qdrant unavailable: %s", exc)
         return None
 
@@ -236,7 +236,7 @@ def fetch_recent_qdrant_points(limit: int = 120) -> list[dict]:
             order_by=models.OrderBy(key="event_time_ts", direction=models.Direction.DESC),
         )[0]
         return [p.payload for p in pts if p.payload]
-    except (OSError, RuntimeError, ValueError, ImportError) as exc:
+    except Exception as exc:  # noqa: BLE001
         log.debug("Failed to scroll Qdrant points: %s", exc)
         return []
 
@@ -407,6 +407,9 @@ def replay_retrieve(
             "message_type": ev.attrs.get("message_type"),
             "area_desc": ev.attrs.get("area_desc") or ev.attrs.get("location_name"),
             "hazard_flags": ev.attrs.get("hazard_flags") or [],
+            "vehicle_impact": ev.attrs.get("vehicle_impact"),
+            "synthetic": ev.attrs.get("synthetic"),
+            "location": {"lat": ev.lat, "lon": ev.lon} if ev.lat is not None and ev.lon is not None else None,
         }
         hits.append(
             DemoHit(
@@ -426,7 +429,38 @@ def replay_retrieve(
         )
 
     hits.sort(key=lambda h: h.score, reverse=True)
-    return hits[:k]
+    top = hits[:k]
+    if lat is None or lon is None:
+        return top
+
+    # Mirror PR 12 (retriever.py): keep alert ranking unchanged, and append the nearest
+    # city's newest nowcast (1) and the 2 closest road closures when not already present.
+    def _dist(h: DemoHit) -> float:
+        loc = h.payload.get("location")
+        if not loc:
+            return float("inf")
+        return _haversine_km(lat, lon, float(loc["lat"]), float(loc["lon"]))
+
+    # Keep only the newest nowcast per location before picking the closest one.
+    newest_nc_by_area: dict[str | None, DemoHit] = {}
+    for h in hits:
+        if h.source == "openmeteo_nowcast" and h.payload.get("location"):
+            area = h.payload.get("area_desc")
+            prev = newest_nc_by_area.get(area)
+            if prev is None or h.payload["event_time_ts"] > prev.payload["event_time_ts"]:
+                newest_nc_by_area[area] = h
+    nearby_nowcasts = sorted(newest_nc_by_area.values(), key=_dist)[:1]
+
+    road_candidates = [h for h in hits if h.source == "road_event" and h.payload.get("location") and not _is_open_road(h)]
+    nearby_roads = sorted(road_candidates, key=_dist)[:2]
+
+    newest_ids = {h.payload.get("area_desc"): h.event_id for h in nearby_nowcasts}
+    top = [
+        h for h in top
+        if h.source != "openmeteo_nowcast" or newest_ids.get(h.payload.get("area_desc"), h.event_id) == h.event_id
+    ]
+    have = {h.event_id for h in top}
+    return top + [h for h in nearby_nowcasts + nearby_roads if h.event_id not in have]
 
 
 def _extract_precautions(hits: list) -> list[str]:
@@ -547,7 +581,7 @@ def generate_advisory(question: str, hits: list, now: datetime, place: str | Non
         try:
             from weather_rag.generator import generate
             return generate(question, hits, now, place=place, backend="anthropic")
-        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        except Exception as exc:  # noqa: BLE001
             log.debug("Anthropic backend unavailable, falling back to extractive: %s", exc)
     return _structured_extractive_answer(hits, now, place)
 

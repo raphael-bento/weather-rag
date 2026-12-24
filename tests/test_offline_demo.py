@@ -18,7 +18,10 @@ _spec.loader.exec_module(_app)
 DemoHit = _app.DemoHit
 _structured_extractive_answer = _app._structured_extractive_answer
 assess_risk = _app.assess_risk
+check_live_qdrant = _app.check_live_qdrant
+fetch_recent_qdrant_points = _app.fetch_recent_qdrant_points
 filter_active_events = _app.filter_active_events
+replay_retrieve = _app.replay_retrieve
 
 
 def _alert(alert_id: str, event_dt, valid_until_dt, msg_type: str = "Alert",
@@ -141,3 +144,80 @@ def test_all_lanes_open_roads_excluded_from_closures():
     ans = _structured_extractive_answer([open_hit], now=now, place="Orlando, FL")
     assert "all-lanes-open" not in ans.text
     assert "None reported nearby" in ans.text
+
+
+def test_qdrant_offline_returns_none_without_crashing():
+    # With Docker/Qdrant stopped (or unreachable), helpers must cleanly fall back.
+    res = check_live_qdrant()
+    assert res is None or isinstance(res, dict)
+    pts = fetch_recent_qdrant_points(limit=5)
+    assert isinstance(pts, list)
+
+
+def test_replay_retrieve_appends_nearest_nowcast_and_two_closest_roads():
+    now = utcnow()
+    # 3 high-scoring flash flood alerts fill k=2, pushing out nowcast and roads from top-k
+    alerts = [
+        WeatherEvent(
+            event_id=f"nws:ff-{i}",
+            source="nws_alert",
+            event_time=to_iso(now - timedelta(minutes=5 + i)),
+            ingest_time=to_iso(now - timedelta(minutes=5 + i)),
+            title=f"Flash Flood Warning {i} for Orlando, FL",
+            text="Flash flood warning heavy rain flooding imminent in Orlando.",
+            valid_from=to_iso(now - timedelta(minutes=10)),
+            valid_until=to_iso(now + timedelta(hours=2)),
+            lat=28.54,
+            lon=-81.38,
+            attrs={"alert_id": f"ff-{i}", "event": "Flash Flood Warning", "severity": "Severe", "area_desc": "Orlando, FL"},
+        )
+        for i in range(3)
+    ]
+    nowcast_near = WeatherEvent(
+        event_id="openmeteo:orlando:new",
+        source="openmeteo_nowcast",
+        event_time=to_iso(now - timedelta(minutes=2)),
+        ingest_time=to_iso(now - timedelta(minutes=2)),
+        title="Nowcast Orlando, FL: dry",
+        text="15-minute nowcast for Orlando. Precipitation next 30 min: 0.0 mm.",
+        valid_from=to_iso(now - timedelta(minutes=2)),
+        valid_until=to_iso(now + timedelta(hours=2)),
+        lat=28.5383,
+        lon=-81.3792,
+        attrs={"location_name": "Orlando, FL", "hazard_flags": []},
+    )
+    roads = [
+        WeatherEvent(
+            event_id=f"road:fdot:r{i}",
+            source="road_event",
+            event_time=to_iso(now - timedelta(minutes=10)),
+            ingest_time=to_iso(now - timedelta(minutes=10)),
+            title=f"Road work-zone (some-lanes-closed) on SR-{i} (eastbound)",
+            text=f"Lane closed on SR-{i}.",
+            valid_from=to_iso(now - timedelta(hours=1)),
+            valid_until=to_iso(now + timedelta(hours=5)),
+            lat=28.54 + i * 0.05,
+            lon=-81.38,
+            attrs={"vehicle_impact": "some-lanes-closed", "severity": "Moderate", "area_desc": f"SR-{i}"},
+        )
+        for i in range(3)
+    ]
+    hits = replay_retrieve(
+        "flash flood warning Orlando",
+        alerts + [nowcast_near] + roads,
+        now=now,
+        lat=28.5383,
+        lon=-81.3792,
+        place_name="Orlando, FL",
+        k=2,
+        half_life_min=30.0,
+        w_sem=1.0,
+        w_rec=0.0,
+        w_sev=0.0,
+        radius_km=100.0,
+    )
+    # First 2 stay the ranked alerts; appended: 1 nearest nowcast + 2 closest roads
+    assert [h.source for h in hits[:2]] == ["nws_alert", "nws_alert"]
+    assert "openmeteo:orlando:new" in [h.event_id for h in hits]
+    road_ids = [h.event_id for h in hits if h.source == "road_event"]
+    assert road_ids == ["road:fdot:r0", "road:fdot:r1"]
