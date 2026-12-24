@@ -98,3 +98,51 @@ def test_without_coordinates_nothing_is_added(search):
 def test_a_road_is_not_called_a_nowcast_in_the_prompt(search):
     text = format_context(search(road("near", 10), nowcast("rain", 5)), at(10))
     assert "(Road report; " in text and "(Nowcast; " in text
+
+
+def warning(name, km, **kw):
+    e = alert(name, 0, **kw)
+    e.lat, e.lon = LAT + km * KM, LON
+    return e
+
+
+def warnings_added(hits, k=5):
+    return [h.title for h in hits[k:]]
+
+
+def test_the_two_nearest_alerts_are_added_after_the_ranked_ones(search):
+    without = search(nearby_alerts=0)
+    hits = search(warning("far9", 80), warning("town9", 1), warning("next9", 20))
+    assert [h.event_id for h in hits[:5]] == [h.event_id for h in without]
+    assert warnings_added(hits) == ["town9", "next9"]
+
+
+def test_added_alerts_come_before_the_forecast_and_the_roads(search):
+    hits = search(warning("town9", 1), nowcast("rain", 5), road("near", 10))
+    assert warnings_added(hits) == ["town9", "rain", "near"]
+
+
+def test_ended_replaced_and_distant_alerts_are_not_added(search):
+    hits = search(warning("ended9", 1, ends=5), warning("past9", 2, urgency="Past"), warning("away9", 150),
+                  warning("valid9", 30))
+    assert warnings_added(hits) == ["valid9"]
+
+
+def test_a_near_alert_already_ranked_is_not_added_twice(search):
+    hits = search(warning("best0", 1), warning("next9", 20))
+    assert [h.title for h in hits].count("best0") <= 2 and "best0" in [h.title for h in hits[:5]]
+    assert warnings_added(hits) == ["next9"]
+
+
+def test_an_added_alert_has_its_full_text(search):
+    town = next(h for h in search(warning("town9", 1)) if h.title == "town9")
+    assert town.full_text == "text\n\ntext"
+
+
+def test_the_nearest_alert_is_found_among_many(search):
+    crowd = [warning(f"crowd{i}-0", 50 + i / 10) for i in range(150)]
+    assert warnings_added(search(*crowd, warning("town9", 1)))[0] == "town9"
+
+
+def test_without_coordinates_no_alert_is_added(search):
+    assert len(search(warning("town9", 1), lat=None, lon=None)) == 5
