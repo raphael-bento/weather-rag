@@ -113,6 +113,16 @@ class VectorStore:
         if points:
             self.c.upsert(self.name, points=points, wait=True)
 
+    def full_texts(self, n_chunks: dict[str, int]) -> dict[str, str]:
+        """The chunks of each event joined in order, with the title line only once."""
+        ids = [point_id(e, i) for e, n in n_chunks.items() for i in range(n)]
+        points = self.c.retrieve(self.name, ids=ids, with_payload=["event_id", "chunk_index", "text"]) if ids else []
+        out: dict[str, str] = {}
+        for p in sorted((pt.payload for pt in points), key=lambda p: p["chunk_index"]):
+            done = out.get(p["event_id"])
+            out[p["event_id"]] = f"{done}\n\n{p['text'].split(chr(10), 1)[-1]}" if done else p["text"]
+        return out
+
     def _replacement_times(self, alert_ids: set[str]) -> dict[str, int]:
         """For each id, the send time of the first indexed alert that replaces it."""
         times: dict[str, int] = {}

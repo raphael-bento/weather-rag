@@ -23,6 +23,9 @@ forecasts for the same place and time would contradict each other.
 When the user's coordinates are known, the nearest city's newest nowcast and the two
 nearest road closures are added after the ranked hits if they are not already there.
 Alerts would otherwise push them out, and the answer would say that none is reported.
+
+The search works on chunks, but the LLM gets the whole alert (`Hit.full_text`): the best
+chunk of an alert can be a closing sentence without the hazard or the area.
 """
 from __future__ import annotations
 
@@ -55,6 +58,7 @@ class Hit:
     severity: float
     score: float
     payload: dict
+    full_text: str | None = None      # all chunks of an alert, when it has more than one
 
 
 @dataclass
@@ -173,6 +177,7 @@ class Retriever:
         qv = self.embedder.embed_query(question)
         candidates = self.store.search(qv, flt, limit=prm.k * prm.oversample)
         hits = rerank(candidates, now, prm)
+        self._add_full_text(hits)
         if lat is None or lon is None:
             return hits
         nowcasts = self._nearby("openmeteo_nowcast", qv, lat, lon, now, prm, prm.nearby_nowcasts)
@@ -182,6 +187,12 @@ class Retriever:
                 or newest.get(h.payload.get("area_desc"), h.event_id) == h.event_id]
         have = {h.event_id for h in hits}
         return hits + [h for h in nowcasts + roads if h.event_id not in have]
+
+    def _add_full_text(self, hits: list[Hit]) -> None:
+        alerts = [h for h in hits if h.source == "nws_alert"]
+        texts = self.store.full_texts({h.event_id: h.payload["n_chunks"] for h in alerts if h.payload["n_chunks"] > 1})
+        for h in alerts:
+            h.full_text = texts.get(h.event_id)
 
     def _nearby(self, source: str, qv: list[float], lat: float, lon: float, now: datetime,
                 prm: RetrievalParams, n: int) -> list[Hit]:

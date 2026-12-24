@@ -681,11 +681,14 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
     return DemoAnswer(text="\n".join(lines), backend="extractive", model=None, generate_ms=0.0)
 
 
-def generate_advisory(question: str, hits: list, now: datetime, place: str | None, backend: str):
+def generate_advisory(question: str, hits: list, now: datetime, place: str | None, backend: str,
+                      lat: float | None = None, lon: float | None = None):
     if backend == "anthropic":
         try:
             from weather_rag.generator import generate
-            return generate(question, hits, now, place=place, backend="anthropic")
+            from weather_rag.geo import time_zone
+            return generate(question, hits, now, place=place, backend="anthropic",
+                            tz=time_zone(lat, lon))
         except Exception as exc:  # noqa: BLE001
             log.debug("Anthropic backend unavailable, falling back to extractive: %s", exc)
     return _structured_extractive_answer(hits, now, place)
@@ -1132,7 +1135,7 @@ def main() -> None:
                         k=top_k, half_life_min=float(half_life_min), w_sem=alt_w_sem, w_rec=alt_w_rec, w_sev=w_sev, radius_km=float(radius_km),
                     )
 
-            ans = generate_advisory(question, hits_main, query_now, place_name, backend=backend)
+            ans = generate_advisory(question, hits_main, query_now, place_name, backend=backend, lat=lat, lon=lon)
             risk_label, risk_cls = assess_risk(hits_main)
 
             st.divider()
