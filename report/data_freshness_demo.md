@@ -9,7 +9,7 @@ All producers normalise heterogeneous external feeds into a single `WeatherEvent
 | Source | Endpoint / Archive | Auth | Coverage & Cadence | Role in Pipeline |
 |---|---|---|---|---|
 | **NOAA / NWS Active Alerts** | `https://api.weather.gov/alerts/active` | Keyless (`User-Agent`) | US nationwide; polled every 30 s (ETag) | Official CAP v1.2 warnings, watches, updates, cancellations |
-| **Open-Meteo 15-min Nowcast** | `https://api.open-meteo.com/v1/forecast` (`minutely_15`, NOAA HRRR) | Keyless | 16 watched US cities; polled every 5 min | Short-term (2 h) precipitation, wind gusts, and hazard flags |
+| **Open-Meteo 15-min Nowcast** | `https://api.open-meteo.com/v1/forecast` (`minutely_15`, NOAA HRRR) | Keyless | 17 watched US cities; polled every 5 min | Short-term (2 h) precipitation, wind gusts, and hazard flags |
 | **IEM CAP Archive Loader** | `https://mtarchive.geol.iastate.edu/YYYY/MM/DD/text/cap/YYYYMMDDHH_cap.txt` | Keyless | Historical hourly NWS CAP XML files | Deterministic replay of real severe-weather days (`scripts/fetch_iem_storm.py`) |
 | **Florida DOT WZDx v4** | `https://api.depot.fdot.gov/wzdx-latest` | Keyless | Florida state road closures & work zones | Answers the road-closure half of the Theme 4 query (`sources/roads.py`) |
 
@@ -42,7 +42,7 @@ To evaluate *answer freshness* (Project 2 requirement), we implement two complem
    - *Note:* Canary probes are synthetic and explicitly prefixed `TEST PROBE`; they are used solely to measure end-to-end indexing-to-answer propagation delay.
 
 2. **Age of Information (`aoi` mode):**
-   - Runs location-scoped queries across all 16 watched cities and records the age of the newest evidence (`newest_age_s`) and mean evidence age (`mean_age_s`) cited in answers.
+   - Runs location-scoped queries across all watched US cities (17 cities in `config/locations.yaml`) and records the age of the newest evidence (`newest_age_s`) and mean evidence age (`mean_age_s`) cited in answers.
    - Directly compares recency-weighted retrieval (`w_rec = 0.3`, `half_life = 30 min`) against a cosine-only baseline (`w_rec = 0.0`) (`results/freshness_aoi.csv`, `results/freshness_aoi.json`).
 
 ### Measured Freshness Results (Live Kafka + Qdrant, 2026-12-23, `seed=42`)
@@ -62,14 +62,14 @@ This **0.615 s median (p95 < 0.8 s)** timer starts **when the alert is published
 
 #### Age of Information — Recency-Weighted vs. Cosine-Only (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
 
-Across 32 live location-scoped queries (2 query templates × 16 watched US cities, `k=5`, 32/32 returning hits):
+Across 32 live location-scoped queries (2 query templates × the 16 watched US cities configured at the time of the 2026-12-23 run, before Orlando was added as the 17th city; `k=5`, 32/32 returning hits):
 
 | Retrieval Configuration | Newest Evidence Age (Mean / p95 / Max) | Mean Top-5 Evidence Age (Mean / p50) | Retrieve Latency (p50 / p95) |
 |---|---|---|---|
 | **Recency-Weighted (`w_rec=0.3`, `h=30 min`)** | **3.1 min** / **3.1 min** / **3.1 min** | **141.2 min** / **81.3 min** | 15.4 ms / 34.7 ms |
 | **Cosine-Only Baseline (`w_rec=0.0`)** | 8.5 min / 44.9 min / 59.1 min | 187.2 min / 116.1 min | 14.3 ms / 32.7 ms |
 
-Enabling exponential recency decay reduces **mean Age of Information by 63.6%** (8.5 min → 3.1 min), **p95 AoI by 93.1%** (44.9 min → 3.1 min), and **mean top-5 evidence age by 24.6%**, while adding only **~1.1 ms** to median retrieval latency. Note that this **63.6% reduction measures retrieved evidence age (freshness), not answer accuracy or RAGAS quality**, which is evaluated separately on the labelled question set.
+Enabling exponential recency decay reduces **mean Age of Information by 63.6%** (8.5 min → 3.1 min), **p95 AoI by 93.1%** (44.9 min → 3.1 min), and **mean top-5 evidence age by 24.6%**, while adding only **~1.1 ms** to median retrieval latency. These numbers measure **how new the retrieved results are (evidence age / freshness), not how correct the answers are**, which is evaluated separately on the labelled question set. Moreover, because ended and cancelled alerts are already filtered out, **the final system ranks active alerts by semantic similarity only (`w_sem=1.0`, `w_rec=0`, `w_sev=0`) and applies recency decay only to short-term forecasts (nowcasts)**.
 
 ### Reproduction Commands
 
