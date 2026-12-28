@@ -33,7 +33,7 @@ shows the live map, the answers and their sources.
 | Event format | one JSON `WeatherEvent` for every source (`schema.py`) | the indexer is source-agnostic; a new source is just a new producer |
 | Vector DB | Qdrant 1.20 | fast writes visible immediately, keyword/integer/geo payload indexes for filtering |
 | Embeddings | `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU) | no GPU, no torch; 384-d |
-| Location | user point → NWS zones (`/points`) matched against alert `geocode.UGC`; geo radius for events with coordinates | ~95% of NWS alerts have no polygon, only zone codes |
+| Location | user point → NWS zones (`/points`) matched against alert `geocode.UGC`; geo radius for events with coordinates | 80 to 97% of NWS alerts, depending on the day, have no polygon, only zone codes |
 | Temporal awareness | hard filter on validity and replacement; alerts ranked by similarity, nowcasts by `0.6·cos + 0.3·2^(-age/30 min) + 0.1·severity` | on 60 test questions the recency and severity terms did not help for alerts (`results/search_test.json`) |
 | Nearby events | the 2 nearest alerts, the nearest nowcast and the 2 nearest road closures are always added to the ranked results | the ranking does not use distance |
 | Alert lifecycle | NWS `Update`/`Cancel` mark the versions they replace (`references` and `expiredReferences`) with the replacement time; `Past` notices are never shown | outdated warnings are not retrieved |
@@ -197,7 +197,7 @@ commit that produced it. "main" means the current version works.
 | Crash tests | `fault_tolerance.py` | `0cc0ed6` | native Kafka, Qdrant | `fault_*` |
 | Kafka keys, 3 indexers | `exp4_live.py --instances 3` | `0cc0ed6` | Kafka, Qdrant | `exp4_live*` |
 | Kafka keys, offline | `exp4_partition_balance.py data/samples/nws_alerts_sample.jsonl` | main | nothing | `exp4_partition_balance.*` |
-| Alerts in force vs. the official NWS list | `check_live_alerts.py 20261222T233039Z` (and `20261223T183520Z`) | main | nothing | `live_alerts_*` |
+| Alerts in force vs. the official NWS list | `check_live_alerts.py 20261222T233039Z` (and `20261223T183520Z`, `20261224T192005Z`) | main | nothing | `live_alerts_*` |
 | Search and ranking | `run_search_experiments.py embed`, then `tune`, then `test` | `487f300` | nothing | `search_*` |
 | LLM comparison, from the saved answers | `run_llm_experiment.py summary` | `b965543` | nothing | `llm/summary.json` |
 | Freshness, test alerts | `freshness_canary.py canary --probes 10 --place houston --backend extractive --seed 42` | main | running pipeline | `freshness_canary.*` |
@@ -280,9 +280,10 @@ Main results (details, hardware and limits in `report/`):
 | Kafka to searchable, 2 events/s | median 0.4 s, p99 0.8 s |
 | Test alert, Kafka to answer (no LLM) | median 0.6 s, p95 0.8 s, 10 of 10 found |
 | Crash tests (indexer killed, crash before commit, broker killed) | 0 events lost, 0 duplicated |
-| Alerts in force vs. the official NWS list | same 947 alerts on 22 December, same 901 on 23 December |
+| Alerts in force vs. the official NWS list | same 947 alerts on 22 December, same 901 on 23 December, same 793 on 24 December |
 | Ranking, nDCG@5 on 60 test questions | 0.82 for the first version, 0.96 for similarity only with the ended-alert filter |
 | Claude Haiku 5.5 vs. Qwen3 8B, faithfulness | 0.79 vs. 0.70; median answer time 2.4 s vs. 10.2 s |
+| Claude Haiku 5.5 with the current context, answer time | median 8.6 s, from 6.6 to 10.3 s (10 answers: 5 places, 2 each, `results/live_answers_20261224.json`) |
 
 The 0.96 is the mean of the two `method/meaning` runs in `results/search_test.json` (0.99 with
 official words, 0.92 with everyday words). The "final system" row in that file (0.95) also uses
