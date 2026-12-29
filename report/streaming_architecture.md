@@ -49,9 +49,11 @@ in order, so they must share a key.
 
 **First design (bug).** The original producer used the event type (`"Small Craft
 Advisory"`, `"Flood Warning"`, …) as the key. This kept the chains ordered, but it put all
-alerts of one type into one partition. On the 692-alert sample, 385 Small Craft Advisories
-share one key, and **64 % of the traffic went to one of the three partitions**. Adding
-partitions does not help: with 12 partitions, one partition still receives 58.5 %.
+alerts of one type into one partition. On three saved weeks of real alerts, the busiest of 3
+partitions receives 40 to 43 % of the traffic, and the busiest of 12 still receives 24 to 28 %.
+With the final key below, it is 37 to 38 % and 11 to 12 %: a small gain with 3 partitions, a
+larger one with more. (Our first 692-alert sample showed 64 % with 3 partitions, because 385 of
+its alerts are Small Craft Advisories.)
 
 **Final design.** Messages are keyed by *entity* (`partitioning.py`):
 

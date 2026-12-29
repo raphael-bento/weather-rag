@@ -140,13 +140,28 @@ default) bounds how long an outage can last before the producer reports failed d
 
 ### Offline balance (`scripts/exp4_partition_balance.py`)
 
-The key → partition mapping is computed with the same murmur2 hash as the producer, over the
-692-alert sample.
+The key → partition mapping is computed with the same murmur2 hash as the producer.
+
+**Real weeks, with VTEC codes** (`--weeks`). Share of the alerts in the busiest partition, on the
+three saved weeks of NWS alerts (11,979, 13,738 and 15,680 alerts; the weeks overlap):
+
+| Key | 3 partitions | 6 partitions | 12 partitions |
+|---|---|---|---|
+| event type (old) | 40.3–43.0 % | 31.0–34.2 % | 23.6–27.5 % |
+| entity (VTEC event) | 36.9–38.0 % | 19.5–20.1 % | 11.1–11.6 % |
+
+With 3 partitions, as in our system, the gain is small. It grows with the number of partitions,
+because the most common type (Small Craft Advisory, 20 to 26 % of the alerts) always stays in one
+partition. (See `results/exp4_partition_balance_weeks.csv`.)
+
+**The 692-alert sample.** It was recorded without VTEC codes, so the "entity" key is the alert id
+(or the id of the version it replaces). More than half of it is one type, so it shows a larger
+gain than the real weeks.
 
 | Partitions | Key | Distinct keys | Max partition share | Max / mean |
 |---|---|---|---|---|
 | 3 | event type (old) | 30 | 64.3 % | 1.93 |
-| 3 | entity (VTEC chain) | 687 | 39.2 % | 1.18 |
+| 3 | entity (alert ids) | 687 | 39.2 % | 1.18 |
 | 6 | event type | 30 | 59.0 % | 3.54 |
 | 6 | entity | 687 | 21.2 % | 1.28 |
 | 12 | event type | 30 | 58.5 % | 7.02 |
@@ -184,9 +199,12 @@ change, so their counts are identical in both runs.)
   the busiest indexer. *Projection* from the measured per-indexer counts and the measured
   single-indexer capacity of 16 events/s: event-type key 500 / 16 ≈ 31 s; entity key
   307 / 16 ≈ 19 s (run 1) or 262 / 16 ≈ 16 s (run 2). That is 1.6–1.9 times faster with the
-  entity key. This is an estimate, not a measurement: we did not have several machines.
+  entity key on this sample. On the real weeks with 3 partitions, the busiest partition is only
+  about 1.1 times smaller, so the gain would be about 1.1 times. This is an estimate, not a
+  measurement: we did not have several machines.
 
 Conclusion for Experiment 4: the entity key keeps the ordering guarantee that supersession needs
-(all versions of one hazard in one partition), and it spreads the load evenly. The event-type key
-keeps the same ordering, but it caps the useful parallelism at about 1 / 0.6 ≈ 1.7 indexers,
-whatever the number of partitions.
+(all versions of one hazard in one partition), and it spreads the load better. The event-type key
+keeps the same ordering, but its most common type caps the useful parallelism at about 4 to 5
+indexers on the real weeks (1.7 on the sample), whatever the number of partitions. With 3
+partitions the difference is small.

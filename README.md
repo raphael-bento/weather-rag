@@ -170,12 +170,23 @@ one partition and are consumed in order (Kafka only orders messages inside a par
 
 The producer uses Kafka's murmur2 partitioner (`partitioner=murmur2_random`), the same
 mapping as the Java client, so `weather_rag.partitioning.partition_for()` predicts where a
-key lands. The previous key, the event type, put 64% of the sample in one partition
-(385 Small Craft Advisories share one key); it is kept as `--partition-key event_type` for
-experiment 4:
+key lands. The previous key, the event type, is kept as `--partition-key event_type` for
+experiment 4. Share of the alerts in the busiest partition, on the three saved weeks
+(11,979 to 15,680 alerts, overlapping):
+
+| Key | 3 partitions | 6 partitions | 12 partitions |
+|---|---|---|---|
+| Event type (old) | 40 to 43% | 31 to 34% | 24 to 28% |
+| VTEC event (now) | 37 to 38% | 20% | 11 to 12% |
+
+With 3 partitions, as here, the gain is small; it grows with more partitions. The sample in
+`data/samples/nws_alerts_sample.jsonl` shows a larger gain (64% to 39% with 3 partitions), but
+it is not typical: it has no VTEC codes, so the alert ids are the keys, and 385 of its 692
+alerts are Small Craft Advisories.
 
 ```powershell
-.venv\Scripts\python scripts\exp4_partition_balance.py data\samples\nws_alerts_sample.jsonl   # offline, no Kafka
+.venv\Scripts\python scripts\exp4_partition_balance.py --weeks   # offline, no Kafka
+.venv\Scripts\python scripts\exp4_partition_balance.py data\samples\nws_alerts_sample.jsonl   # the sample
 .venv\Scripts\python -m weather_rag replay data\samples\*.jsonl --speed 0 --partition-key event_type
 ```
 
@@ -196,7 +207,8 @@ commit that produced it. "main" means the current version works.
 | Latency by arrival rate | `benchmark.py latency --rates 2 5 10 20 40 --events 300` | `0cc0ed6` | Kafka, Qdrant | `benchmark_latency*` |
 | Crash tests | `fault_tolerance.py` | `0cc0ed6` | native Kafka, Qdrant | `fault_*` |
 | Kafka keys, 3 indexers | `exp4_live.py --instances 3` | `0cc0ed6` | Kafka, Qdrant | `exp4_live*` |
-| Kafka keys, offline | `exp4_partition_balance.py data/samples/nws_alerts_sample.jsonl` | main | nothing | `exp4_partition_balance.*` |
+| Kafka keys, offline, saved weeks | `exp4_partition_balance.py --weeks` | main | nothing | `exp4_partition_balance_weeks.*` |
+| Kafka keys, offline, sample | `exp4_partition_balance.py data/samples/nws_alerts_sample.jsonl` | main | nothing | `exp4_partition_balance.*` |
 | Alerts in force vs. the official NWS list | `check_live_alerts.py 20261222T233039Z` (and `20261223T183520Z`, `20261224T192005Z`) | main | nothing | `live_alerts_*` |
 | Search and ranking | `run_search_experiments.py embed`, then `tune`, then `test` | `487f300` | nothing | `search_*` |
 | LLM comparison, from the saved answers | `run_llm_experiment.py summary` | `b965543` | nothing | `llm/summary.json` |
