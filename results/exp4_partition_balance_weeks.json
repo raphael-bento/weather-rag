@@ -1,0 +1,585 @@
+{
+  "inputs": [
+    "data/samples/nws_snapshots/nws_history_20261222T233039Z.jsonl.gz",
+    "data/samples/nws_snapshots/nws_history_20261223T183520Z.jsonl.gz",
+    "data/samples/nws_snapshots/nws_history_20261224T192005Z.jsonl.gz"
+  ],
+  "results": [
+    {
+      "data": "nws_history_20261222T233039Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 3,
+      "messages": 11979,
+      "distinct_keys": 2857,
+      "per_partition": [
+        3737,
+        3695,
+        4547
+      ],
+      "max_share": 0.38,
+      "imbalance_max_over_mean": 1.139,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          257
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          220
+        ],
+        [
+          "vtec:PAJK.GL.W.0161",
+          126
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261222T233039Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 3,
+      "messages": 11979,
+      "distinct_keys": 55,
+      "per_partition": [
+        5151,
+        4755,
+        2073
+      ],
+      "max_share": 0.43,
+      "imbalance_max_over_mean": 1.29,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3084
+        ],
+        [
+          "Gale Warning",
+          1866
+        ],
+        [
+          "Winter Weather Advisory",
+          1257
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261222T233039Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 6,
+      "messages": 11979,
+      "distinct_keys": 2857,
+      "per_partition": [
+        1787,
+        1760,
+        2169,
+        1950,
+        1935,
+        2378
+      ],
+      "max_share": 0.199,
+      "imbalance_max_over_mean": 1.191,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          257
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          220
+        ],
+        [
+          "vtec:PAJK.GL.W.0161",
+          126
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261222T233039Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 6,
+      "messages": 11979,
+      "distinct_keys": 55,
+      "per_partition": [
+        4092,
+        3176,
+        1346,
+        1059,
+        1579,
+        727
+      ],
+      "max_share": 0.342,
+      "imbalance_max_over_mean": 2.05,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3084
+        ],
+        [
+          "Gale Warning",
+          1866
+        ],
+        [
+          "Winter Weather Advisory",
+          1257
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261222T233039Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 12,
+      "messages": 11979,
+      "distinct_keys": 2857,
+      "per_partition": [
+        930,
+        894,
+        963,
+        1041,
+        894,
+        1045,
+        857,
+        866,
+        1206,
+        909,
+        1041,
+        1333
+      ],
+      "max_share": 0.111,
+      "imbalance_max_over_mean": 1.335,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          257
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          220
+        ],
+        [
+          "vtec:PAJK.GL.W.0161",
+          126
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261222T233039Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 12,
+      "messages": 11979,
+      "distinct_keys": 55,
+      "per_partition": [
+        793,
+        738,
+        676,
+        15,
+        1455,
+        230,
+        3299,
+        2438,
+        670,
+        1044,
+        124,
+        497
+      ],
+      "max_share": 0.275,
+      "imbalance_max_over_mean": 3.305,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3084
+        ],
+        [
+          "Gale Warning",
+          1866
+        ],
+        [
+          "Winter Weather Advisory",
+          1257
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261223T183520Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 3,
+      "messages": 13738,
+      "distinct_keys": 3237,
+      "per_partition": [
+        4215,
+        4407,
+        5116
+      ],
+      "max_share": 0.372,
+      "imbalance_max_over_mean": 1.117,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          209
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          195
+        ],
+        [
+          "vtec:PAJK.GL.W.0163",
+          165
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261223T183520Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 3,
+      "messages": 13738,
+      "distinct_keys": 59,
+      "per_partition": [
+        5827,
+        5552,
+        2359
+      ],
+      "max_share": 0.424,
+      "imbalance_max_over_mean": 1.272,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3027
+        ],
+        [
+          "Gale Warning",
+          1977
+        ],
+        [
+          "Winter Weather Advisory",
+          1290
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261223T183520Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 6,
+      "messages": 13738,
+      "distinct_keys": 3237,
+      "per_partition": [
+        2084,
+        2196,
+        2357,
+        2131,
+        2211,
+        2759
+      ],
+      "max_share": 0.201,
+      "imbalance_max_over_mean": 1.205,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          209
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          195
+        ],
+        [
+          "vtec:PAJK.GL.W.0163",
+          165
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261223T183520Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 6,
+      "messages": 13738,
+      "distinct_keys": 59,
+      "per_partition": [
+        4510,
+        3858,
+        1648,
+        1317,
+        1694,
+        711
+      ],
+      "max_share": 0.328,
+      "imbalance_max_over_mean": 1.97,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3027
+        ],
+        [
+          "Gale Warning",
+          1977
+        ],
+        [
+          "Winter Weather Advisory",
+          1290
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261223T183520Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 12,
+      "messages": 13738,
+      "distinct_keys": 3237,
+      "per_partition": [
+        1036,
+        1133,
+        1129,
+        1113,
+        1045,
+        1170,
+        1048,
+        1063,
+        1228,
+        1018,
+        1166,
+        1589
+      ],
+      "max_share": 0.116,
+      "imbalance_max_over_mean": 1.388,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          209
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          195
+        ],
+        [
+          "vtec:PAJK.GL.W.0163",
+          165
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261223T183520Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 12,
+      "messages": 13738,
+      "distinct_keys": 59,
+      "per_partition": [
+        1019,
+        873,
+        797,
+        159,
+        1564,
+        183,
+        3491,
+        2985,
+        851,
+        1158,
+        130,
+        528
+      ],
+      "max_share": 0.254,
+      "imbalance_max_over_mean": 3.049,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3027
+        ],
+        [
+          "Gale Warning",
+          1977
+        ],
+        [
+          "Winter Weather Advisory",
+          1290
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261224T192005Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 3,
+      "messages": 15680,
+      "distinct_keys": 3632,
+      "per_partition": [
+        4794,
+        5097,
+        5789
+      ],
+      "max_share": 0.369,
+      "imbalance_max_over_mean": 1.108,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          174
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          171
+        ],
+        [
+          "vtec:PAJK.GL.W.0163",
+          165
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261224T192005Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 3,
+      "messages": 15680,
+      "distinct_keys": 59,
+      "per_partition": [
+        6322,
+        6150,
+        3208
+      ],
+      "max_share": 0.403,
+      "imbalance_max_over_mean": 1.21,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3067
+        ],
+        [
+          "Gale Warning",
+          2065
+        ],
+        [
+          "Winter Weather Advisory",
+          1414
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261224T192005Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 6,
+      "messages": 15680,
+      "distinct_keys": 3632,
+      "per_partition": [
+        2371,
+        2598,
+        2727,
+        2423,
+        2499,
+        3062
+      ],
+      "max_share": 0.195,
+      "imbalance_max_over_mean": 1.172,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          174
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          171
+        ],
+        [
+          "vtec:PAJK.GL.W.0163",
+          165
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261224T192005Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 6,
+      "messages": 15680,
+      "distinct_keys": 59,
+      "per_partition": [
+        4858,
+        4210,
+        2306,
+        1464,
+        1940,
+        902
+      ],
+      "max_share": 0.31,
+      "imbalance_max_over_mean": 1.859,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3067
+        ],
+        [
+          "Gale Warning",
+          2065
+        ],
+        [
+          "Winter Weather Advisory",
+          1414
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261224T192005Z.jsonl.gz",
+      "strategy": "entity",
+      "partitions": 12,
+      "messages": 15680,
+      "distinct_keys": 3632,
+      "per_partition": [
+        1179,
+        1384,
+        1352,
+        1239,
+        1142,
+        1288,
+        1192,
+        1214,
+        1375,
+        1184,
+        1357,
+        1774
+      ],
+      "max_share": 0.113,
+      "imbalance_max_over_mean": 1.358,
+      "top_keys": [
+        [
+          "vtec:PAJK.SC.Y.0408",
+          174
+        ],
+        [
+          "vtec:KMTR.SC.Y.0149",
+          171
+        ],
+        [
+          "vtec:PAJK.GL.W.0163",
+          165
+        ]
+      ]
+    },
+    {
+      "data": "nws_history_20261224T192005Z.jsonl.gz",
+      "strategy": "event_type",
+      "partitions": 12,
+      "messages": 15680,
+      "distinct_keys": 59,
+      "per_partition": [
+        1159,
+        996,
+        1020,
+        214,
+        1792,
+        226,
+        3699,
+        3214,
+        1286,
+        1250,
+        148,
+        676
+      ],
+      "max_share": 0.236,
+      "imbalance_max_over_mean": 2.831,
+      "top_keys": [
+        [
+          "Small Craft Advisory",
+          3067
+        ],
+        [
+          "Gale Warning",
+          2065
+        ],
+        [
+          "Winter Weather Advisory",
+          1414
+        ]
+      ]
+    }
+  ]
+}
