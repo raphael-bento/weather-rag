@@ -3,7 +3,7 @@
 The Theme 4 example query asks both for flash-flood likelihood and *"what road
 closures are reported?"*. There is no single national keyless US road-closure
 API (most state 511 APIs require registration/keys), so we integrate a keyless
-state WZDx v4 feed from the US DOT WZDx Feed Registry — defaulting to Florida
+state WZDx v4 feed from the US DOT WZDx Feed Registry, defaulting to Florida
 DOT SunGuide (`https://api.depot.fdot.gov/wzdx-latest`), which covers watched
 locations (Miami, Tampa) and exposes standard WZDx v4 GeoJSON features.
 

@@ -66,10 +66,10 @@ SEVERITY_BADGE_CSS = {
 
 # Verified active-alert hotspots from the recorded samples + watched cities
 DEMO_SCENARIOS = [
-    {"label": "Central Florida — Flood Warning + FDOT Road Closures", "lat": 28.5383, "lon": -81.3792, "place": "Central Florida (Orlando / Volusia, FL)"},
-    {"label": "Johnson County, IN — Active Flood Warning", "lat": 39.4800, "lon": -86.0600, "place": "Johnson County, IN"},
-    {"label": "Madison County, AL — Active Flood Warning", "lat": 34.6480, "lon": -86.4620, "place": "Madison County, AL"},
-    {"label": "Sarasota / Tampa Bay, FL — FDOT Road Closures", "lat": 27.3364, "lon": -82.5307, "place": "Sarasota, FL"},
+    {"label": "Central Florida: Flood Warning + FDOT Road Closures", "lat": 28.5383, "lon": -81.3792, "place": "Central Florida (Orlando / Volusia, FL)"},
+    {"label": "Johnson County, IN: Active Flood Warning", "lat": 39.4800, "lon": -86.0600, "place": "Johnson County, IN"},
+    {"label": "Madison County, AL: Active Flood Warning", "lat": 34.6480, "lon": -86.4620, "place": "Madison County, AL"},
+    {"label": "Sarasota / Tampa Bay, FL: FDOT Road Closures", "lat": 27.3364, "lon": -82.5307, "place": "Sarasota, FL"},
     {"label": "Houston, TX (Watched City)", "lat": 29.7604, "lon": -95.3698, "place": "Houston, TX"},
     {"label": "Miami, FL (Watched City)", "lat": 25.7617, "lon": -80.1918, "place": "Miami, FL"},
 ]
@@ -416,7 +416,7 @@ def _parse_place_filter(place_name: str | None) -> tuple[str | None, list[str]]:
     state_full = _US_STATE_NAMES.get(state_code or "", "")
 
     phrases: list[str] = []
-    for seg in re.split(r"[,/()—\-]+", place_name):
+    for seg in re.split(r"[,/()\u2014\-]+", place_name):
         words = [
             w for w in re.findall(r"[a-z]+", seg.lower())
             if w not in _GENERIC_PLACE_WORDS
@@ -612,7 +612,7 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
     if not hits:
         return DemoAnswer(
             text=(
-                f"**As of {now:%H:%M} UTC — {place or 'Selected Location'}**\n\n"
+                f"**As of {now:%H:%M} UTC, {place or 'Selected Location'}**\n\n"
                 "- **Overall Status:** No active weather warnings, recent forecasts, or road closures found here."
             ),
             backend="extractive",
@@ -640,7 +640,7 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
 
     risk_label, _ = assess_risk(hits)
     lines = [
-        f"**As of {newest_hhmm} UTC — Live Weather & Road Summary for {place or 'Selected Area'}**",
+        f"**As of {newest_hhmm} UTC: Live Weather & Road Summary for {place or 'Selected Area'}**",
         f"- **Alert Status:** {risk_label}",
     ]
 
@@ -658,7 +658,7 @@ def _structured_extractive_answer(hits: list, now: datetime, place: str | None) 
             else:
                 ev_name = h.payload.get("event") or h.title
                 area = h.payload.get("area_desc")
-                area_str = f" — {area}" if area and area.lower() not in ev_name.lower() else ""
+                area_str = f", {area}" if area and area.lower() not in ev_name.lower() else ""
                 lines.append(f"  - **{ev_name}** ({sev}, {_format_age(h.age_s)}){area_str} [{i}]")
     else:
         lines.append("- **Active Weather Alerts:** None currently active in this search area.")
@@ -710,12 +710,12 @@ def assess_risk(hits: list) -> tuple[str, str]:
     if real_high:
         return "Active Severe Alert Nearby", "risk-high"
     if test_high:
-        return "TEST — Synthetic Severe Alert Probe Active", "risk-high"
+        return "TEST: Synthetic Severe Alert Probe Active", "risk-high"
     if "Moderate" in real_sevs or flags or has_road_closure:
         suffix = " (includes TEST probe)" if has_test else ""
         return f"Active Advisory / Road Impact Nearby{suffix}", "risk-moderate"
     if has_test:
-        return "TEST — Synthetic Alert Probe Active", "risk-moderate"
+        return "TEST: Synthetic Alert Probe Active", "risk-moderate"
     return "No Severe Alerts Retrieved Nearby", "risk-low"
 
 
@@ -863,7 +863,7 @@ def render_hits_list(hits: list, key_prefix: str = "") -> None:
             cat_key = h.payload.get("severity") or "Unknown"
             src_label = f"NWS · {cat_key}"
 
-        header = f"[{i}] {h.title}  —  {_format_age(h.age_s)}  (score {h.score:.3f})"
+        header = f"[{i}] {h.title}  ·  {_format_age(h.age_s)}  (score {h.score:.3f})"
         with st.expander(header, expanded=(i == 1 and key_prefix == "main")):
             badges = _badge_html(src_label, cat_key) + _badge_html(f"age {_format_age(h.age_s)}", "Nowcast")
             st.markdown(badges, unsafe_allow_html=True)
@@ -1160,18 +1160,18 @@ def main() -> None:
                 with c_left:
                     mean_main = (sum(h.age_s for h in hits_main) / len(hits_main) / 60.0) if hits_main else 0.0
                     left_title = (
-                        f"Default Ranking — Similarity Only (avg age `{mean_main:.1f} min`)"
+                        f"Default Ranking: Similarity Only (avg age `{mean_main:.1f} min`)"
                         if w_rec == 0.0
-                        else f"Recency-Weighted — {round(w_rec * 100)}% Freshness (avg age `{mean_main:.1f} min`)"
+                        else f"Recency-Weighted: {round(w_rec * 100)}% Freshness (avg age `{mean_main:.1f} min`)"
                     )
                     st.markdown(f"#### {left_title}")
                     render_hits_list(hits_main, key_prefix="main")
                 with c_right:
                     mean_alt = (sum(h.age_s for h in hits_alt) / len(hits_alt) / 60.0) if hits_alt else 0.0
                     right_title = (
-                        f"Recency-Boosted — 30% Freshness (avg age `{mean_alt:.1f} min`)"
+                        f"Recency-Boosted: 30% Freshness (avg age `{mean_alt:.1f} min`)"
                         if alt_w_rec > 0.0
-                        else f"Similarity Only — Ignores Time (avg age `{mean_alt:.1f} min`)"
+                        else f"Similarity Only: Ignores Time (avg age `{mean_alt:.1f} min`)"
                     )
                     st.markdown(f"#### {right_title}")
                     render_hits_list(hits_alt, key_prefix="norec")
@@ -1262,7 +1262,7 @@ def main() -> None:
                     "1. Open **Docker Desktop**\n"
                     "2. Run `docker compose up -d`\n"
                     "3. Run `python -m weather_rag init` then `python -m weather_rag index`\n"
-                    "4. Refresh this page — Live mode activates automatically."
+                    "4. Refresh this page. Live mode activates automatically."
                 )
 
         st.divider()

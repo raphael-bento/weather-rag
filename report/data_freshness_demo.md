@@ -1,6 +1,6 @@
 # Data Sources, Freshness Evaluation, and Demo
 
-*Report section draft. Owner: Youssef (Member 3 — Data, freshness, demo).*
+*Report section draft. Owner: Youssef (Member 3: Data, freshness, demo).*
 
 ## 1. Data Sources
 
@@ -60,7 +60,7 @@ Across 10 synthetic `TEST PROBE` Flash Flood Warnings injected directly into Kaf
 
 This **0.615 s median (p95 < 0.8 s)** timer starts **when the alert is published to Kafka** (`Kafka produce → Indexer → Qdrant → Answer`); it isolates our internal streaming pipeline propagation delay (bounded by the 0.5 s Kafka consumer poll interval, ~50 ms CPU embedding, and ~20 ms Qdrant upsert) and does not include upstream NWS API polling delay (up to 30 s) or external LLM generation time.
 
-#### Age of Information — Recency-Weighted vs. Cosine-Only (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
+#### Age of Information: Recency-Weighted vs. Cosine-Only (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
 
 Across 32 live location-scoped queries (2 query templates × the 16 watched US cities configured at the time of the 2026-12-23 run, before Orlando was added as the 17th city; `k=5`, 32/32 returning hits):
 

@@ -1,6 +1,6 @@
-# Real-Time Severe Weather Advisory — RAG on streaming data with Kafka
+# Real-Time Severe Weather Advisory: RAG on streaming data with Kafka
 
-M2 Data Science, IP Paris — Data Stream Processing, final project **P2 · theme 4**
+M2 Data Science, IP Paris, Data Stream Processing, final project **P2 · theme 4**
 ("Real-Time Severe Weather Advisory").
 
 A retrieval-augmented generation (RAG) system that answers questions such as
