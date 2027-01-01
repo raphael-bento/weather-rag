@@ -1,6 +1,6 @@
 # System performance results
 
-*Report section draft. Owner: Raphaël (streaming / Kafka). Every number comes from a file in
+*Report section. Owner: Raphaël (streaming / Kafka). Every number comes from a file in
 `results/`, produced by the script named in each subsection. Figures are in `results/figures/`
 (`python scripts/plot_results.py`).*
 
@@ -49,7 +49,7 @@ Each batch size was run 3 times.
   is small (+3 %), so 64 stays the default: a batch of 64 is about 4 s of work, which keeps the
   commit frequent.
 * The capacity of one indexer is therefore **about 16 events/s (about 19 chunks/s)**. The live
-  NWS feed averages far less (a few hundred new versions per hour across the US), but a burst of
+  NWS feed averages far less (about 70 new versions per hour across the US), but a burst of
   several hundred alerts takes 30–45 s to be fully searchable.
 
 ## Latency vs. arrival rate (`scripts/benchmark.py latency`)

@@ -1,16 +1,16 @@
 # Streaming architecture
 
-*Report section draft. Owner: Raphaël (streaming / Kafka).*
+*Report section. Owner: Raphaël (streaming / Kafka).*
 
 ## Role of Kafka in the pipeline
 
-The two producers (NWS alerts polled every 30 s, Open-Meteo 15-minute nowcasts) and the
+The three producers (NWS alerts polled every 30 s, Open-Meteo 15-minute nowcasts, Florida roads) and the
 indexer run as separate processes that never talk to each other directly. Apache Kafka
 sits between them as a durable, replayable log. This gives three properties the RAG
 system needs:
 
 1. **Decoupling of rates.** The APIs deliver bursts (one NWS poll can return several
-   hundred alerts), while the indexer is limited by embedding on the CPU (about 15 events/s,
+   hundred alerts), while the indexer is limited by embedding on the CPU (about 16 events/s,
    see the performance section). Kafka absorbs the burst, and the indexer drains it at its
    own pace without ever slowing the producers down.
 2. **Crash recovery.** A stopped indexer resumes from its last committed offset. Nothing

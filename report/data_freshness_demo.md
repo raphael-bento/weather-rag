@@ -1,6 +1,6 @@
 # Data Sources, Freshness Evaluation, and Demo
 
-*Report section draft. Owner: Youssef (Member 3: Data, freshness, demo).*
+*Report section. Owner: Youssef (Member 3: Data, freshness, demo).*
 
 ## 1. Data Sources
 
@@ -43,7 +43,7 @@ To evaluate *answer freshness* (Project 2 requirement), we implement two complem
 
 2. **Age of Information (`aoi` mode):**
    - Runs location-scoped queries across all watched US cities (17 cities in `config/locations.yaml`) and records the age of the newest evidence (`newest_age_s`) and mean evidence age (`mean_age_s`) cited in answers.
-   - Directly compares recency-weighted retrieval (`w_rec = 0.3`, `half_life = 30 min`) against a cosine-only baseline (`w_rec = 0.0`) (`results/freshness_aoi.csv`, `results/freshness_aoi.json`).
+   - Directly compares recency-weighted retrieval (`w_rec = 0.3`, `half_life = 30 min`) against a baseline without recency (`w_rec = 0.0`, called `cosine_only` in the files; severity keeps a weight of 0.1) (`results/freshness_aoi.csv`, `results/freshness_aoi.json`).
 
 ### Measured Freshness Results (Live Kafka + Qdrant, 2026-12-23, `seed=42`)
 
@@ -60,14 +60,14 @@ Across 10 synthetic `TEST PROBE` Flash Flood Warnings injected directly into Kaf
 
 This **0.615 s median (p95 < 0.8 s)** timer starts **when the alert is published to Kafka** (`Kafka produce → Indexer → Qdrant → Answer`); it isolates our internal streaming pipeline propagation delay (bounded by the 0.5 s Kafka consumer poll interval, ~50 ms CPU embedding, and ~20 ms Qdrant upsert) and does not include upstream NWS API polling delay (up to 30 s) or external LLM generation time.
 
-#### Age of Information: Recency-Weighted vs. Cosine-Only (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
+#### Age of Information: Recency-Weighted vs. No Recency (`results/freshness_aoi.json`, `results/figures/freshness_aoi.png`)
 
 Across 32 live location-scoped queries (2 query templates × the 16 watched US cities configured at the time of the 2026-12-23 run, before Orlando was added as the 17th city; `k=5`, 32/32 returning hits):
 
 | Retrieval Configuration | Newest Evidence Age (Mean / p95 / Max) | Mean Top-5 Evidence Age (Mean / p50) | Retrieve Latency (p50 / p95) |
 |---|---|---|---|
 | **Recency-Weighted (`w_rec=0.3`, `h=30 min`)** | **3.1 min** / **3.1 min** / **3.1 min** | **141.2 min** / **81.3 min** | 15.4 ms / 34.7 ms |
-| **Cosine-Only Baseline (`w_rec=0.0`)** | 8.5 min / 44.9 min / 59.1 min | 187.2 min / 116.1 min | 14.3 ms / 32.7 ms |
+| **Baseline without recency (`w_rec=0.0`)** | 8.5 min / 44.9 min / 59.1 min | 187.2 min / 116.1 min | 14.3 ms / 32.7 ms |
 
 Enabling exponential recency decay reduces **mean Age of Information by 63.6%** (8.5 min → 3.1 min), **p95 AoI by 93.1%** (44.9 min → 3.1 min), and **mean top-5 evidence age by 24.6%**, while adding only **~1.1 ms** to median retrieval latency. These numbers measure **how new the retrieved results are (evidence age / freshness), not how correct the answers are**, which is evaluated separately on the labelled question set. Moreover, because ended and cancelled alerts are already filtered out, **the final system ranks active alerts by semantic similarity only (`w_sem=1.0`, `w_rec=0`, `w_sev=0`) and applies recency decay only to short-term forecasts (nowcasts)**.
 
@@ -95,4 +95,4 @@ The interactive defense demo (`app/streamlit_app.py`, launched with `streamlit r
 
 - **Location & Temporal Controls:** city picker (`config/locations.yaml`), custom `lat`/`lon`, and live sliders for recency weight (`w_rec`) and half-life so the effect of temporal weighting can be demonstrated interactively during Q&A.
 - **Grounded Answer & Freshness Telemetry:** displays retrieve latency, generate latency, newest evidence age, the `"As of HH:MM UTC"` answer, and expandable cards for every cited `[n]` source showing its issue timestamp, validity window, and score breakdown (`sim`, `recency`, `severity`).
-- **Two-Mode Reliability:** connects to the live Qdrant index when Docker is running, and automatically falls back to an **Offline Storm Replay** mode over `data/samples/*.jsonl` (including the IEM CAP storm archive and FDOT road closures) so the live defense cannot fail due to Wi-Fi or API outages.
+- **Two-Mode Reliability:** connects to the live Qdrant index when Docker is running, and automatically falls back to an **Offline Storm Replay** mode over `data/samples/*.jsonl` (including the IEM CAP storm archive and FDOT road closures) so the demo also works without a network.
