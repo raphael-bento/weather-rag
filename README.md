@@ -198,7 +198,7 @@ alerts are Small Craft Advisories.
 
 ## Reproducing the results
 
-Seed 42 everywhere. The code kept changing after some experiments, so each result is tied to the
+Seed 42, except for the three Qwen runs (seeds 1 to 3) and Claude (no seed). The code kept changing after some experiments, so each result is tied to the
 commit that produced it. "main" means the current version works.
 
 | Result | Command (`python scripts/...`) | Commit | Needs | Output in `results/` |
